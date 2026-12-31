@@ -44,7 +44,7 @@ Preconditions:
 - **Compact.** `drive tap "Compact list"`. Each card is at most two lines, and still says its status in words. `drive tap
   "Compact list"` brings the tall cards back. Close the app and open it again: the list is as it was left.
 - **Collapse all.** `drive tap "Collapse all"`. Below the counts and "Needs you" only the workspace names stay, and the button
-  now reads "Expand all". `drive tap demo` shows the sessions of `demo` at once, and the button reads "Collapse all" again.
+  now reads "Expand all". `drive tap desk` shows the sessions of `desk` at once, and the button reads "Collapse all" again.
   After one more "Collapse all", `drive tap "Expand all"` opens everything, tabs included. The button is gone while a filter
   is typed.
 - **Worktree.** `drive sh "cd demo && git init -q . && git -c user.name=a -c user.email=a@example.com commit -q --allow-empty -m a"`,

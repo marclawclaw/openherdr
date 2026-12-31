@@ -480,7 +480,7 @@ private fun Stat(label: String, count: Int, status: AgentStatus, size: BoardSize
     @Composable
     fun Count() = Text("$count", style = size.statCount(MaterialTheme.typography), color = if (count > 0) status.hue() else Graphite.faint)
     @Composable
-    fun Label() = Text(label, style = MaterialTheme.typography.labelMedium, color = Graphite.muted)
+    fun Label() = Text(label, style = MaterialTheme.typography.labelMedium, color = Graphite.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Panel(modifier, shape = size.shape(MaterialTheme.shapes), color = if (loud) MaterialTheme.colorScheme.errorContainer else Graphite.raised) {
         if (size.statStacked) Column(Modifier.padding(size.statPadding)) { Count(); Label() }
         else Row(Modifier.padding(size.statPadding), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Count(); Label() }

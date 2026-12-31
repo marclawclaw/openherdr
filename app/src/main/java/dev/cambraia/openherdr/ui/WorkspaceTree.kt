@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cambraia.openherdr.data.PaneNode
@@ -85,6 +86,7 @@ enum class BoardSize(
     val cardTitle: (Typography) -> TextStyle,
     /** Whether a card with a detail line shows its directory under it as well. */
     val cwdUnderDetail: Boolean,
+    val cwdLineHeight: TextUnit,
     val workspaceTop: Dp,
     val workspacePadding: PaddingValues,
     val workspaceTitle: (Typography) -> TextStyle,
@@ -105,6 +107,7 @@ enum class BoardSize(
         markGap = 14.dp,
         cardTitle = Typography::titleMedium,
         cwdUnderDetail = true,
+        cwdLineHeight = TextUnit.Unspecified,
         workspaceTop = 14.dp,
         workspacePadding = PaddingValues(start = 4.dp, top = 2.dp, bottom = 2.dp),
         workspaceTitle = Typography::titleLarge,
@@ -124,6 +127,7 @@ enum class BoardSize(
         markGap = 10.dp,
         cardTitle = Typography::titleSmall,
         cwdUnderDetail = false,
+        cwdLineHeight = 16.sp,
         workspaceTop = 4.dp,
         workspacePadding = PaddingValues(start = 4.dp),
         workspaceTitle = Typography::titleMedium,
@@ -160,7 +164,7 @@ fun PaneCard(node: PaneNode, home: String?, size: BoardSize, modifier: Modifier 
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (size.cwdUnderDetail || node.detail == null) node.cwd?.let { CwdLine(Topology.tilde(it, home)) }
+                if (size.cwdUnderDetail || node.detail == null) node.cwd?.let { CwdLine(Topology.tilde(it, home), lineHeight = size.cwdLineHeight) }
             }
             if (offline) Text("Offline", style = MaterialTheme.typography.labelMedium, color = Graphite.muted)
             else node.agent?.let { StatusPill(it.status) }
@@ -169,11 +173,12 @@ fun PaneCard(node: PaneNode, home: String?, size: BoardSize, modifier: Modifier 
 }
 
 @Composable
-fun CwdLine(path: String, modifier: Modifier = Modifier) {
+fun CwdLine(path: String, modifier: Modifier = Modifier, lineHeight: TextUnit = TextUnit.Unspecified) {
     Text(
         path,
         fontFamily = Mono,
         fontSize = 12.sp,
+        lineHeight = lineHeight,
         color = Graphite.faint,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
