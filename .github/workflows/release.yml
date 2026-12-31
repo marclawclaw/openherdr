@@ -1,0 +1,81 @@
+name: Release
+
+# Pushing a v* tag publishes a signed APK. Nothing else does.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches versionName
+        run: |
+          version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match versionName $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-37.2 build-tools;37.0.0"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      - name: Fetch speech runtime (checksum-verified)
+        run: scripts/fetch-sherpa.sh
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Signed release build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          OPENHERDR_KEYSTORE_PROPERTIES: ${{ runner.temp }}/signing/keystore.properties
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::the RELEASE_KEYSTORE_* secrets are not set"
+            exit 1
+          fi
+          umask 077
+          dir="$RUNNER_TEMP/signing"
+          mkdir "$dir"
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$dir/release.p12"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=openherdr\nkeyPassword=%s\n' \
+            "$dir/release.p12" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$OPENHERDR_KEYSTORE_PROPERTIES"
+          ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Check the APK against the certificate in the README
+        run: scripts/check-apk-cert.sh app/build/outputs/apk/release/app-release.apk
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/openherdr-$VERSION.apk"
+          cd dist
+          sha256sum "openherdr-$VERSION.apk" > "openherdr-$VERSION.apk.sha256"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "OpenHerdr $VERSION" --generate-notes "openherdr-$VERSION.apk" "openherdr-$VERSION.apk.sha256"

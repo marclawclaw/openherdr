@@ -13,7 +13,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.cambraia.openherdr"
+        // Differs from the namespace so this fork installs next to upstream, which has another signing key.
+        applicationId = "io.github.marclaw.openherdr"
         minSdk = 29
         targetSdk = 36
         versionCode = 2

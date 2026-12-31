@@ -1,7 +1,8 @@
 # OpenHerdr — agent guide
 
 Native Android client (Kotlin, Jetpack Compose, Material 3 Expressive) for the herdr socket API, over SSH.
-Apache-2.0. Package `dev.cambraia.openherdr`. Single Gradle module `:app`.
+Apache-2.0. Code package `dev.cambraia.openherdr` (as upstream); application ID
+`io.github.marclaw.openherdr`. Single Gradle module `:app`.
 
 ## Commands
 
@@ -18,11 +19,17 @@ commit it. Without that file the release build is signed with the debug key. And
 signing keys, and reinstalling deletes the Keystore device key, so a phone running a debug-signed build keeps getting
 debug-signed builds: `OPENHERDR_KEYSTORE_PROPERTIES=/none ./gradlew :app:assembleRelease`.
 
+Pushing a `v<versionName>` tag runs `.github/workflows/release.yml`, which signs with the `RELEASE_KEYSTORE_BASE64` and
+`RELEASE_KEYSTORE_PASSWORD` secrets and publishes the APK that Obtainium installs. Bump `versionCode` and `versionName`
+first, and only tag when the user asks for a release. `scripts/check-apk-cert.sh` fails the release if the APK's
+certificate is not the one in the README. The key cannot be replaced: losing it ends updates for installed apps.
+`scripts/backup-release-key.sh` saves it in Bitwarden.
+
 ### Speech model (dictation)
 
 Parakeet TDT 0.6B v3 int8 (`sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2` from the sherpa-onnx `asr-models`
 release, ~490 MB) is not bundled. Open the app once, then push `encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx
-tokens.txt` to `/sdcard/Android/data/dev.cambraia.openherdr/files/models/parakeet-tdt-0.6b-v3-int8/`. Directories
+tokens.txt` to `/sdcard/Android/data/io.github.marclaw.openherdr/files/models/parakeet-tdt-0.6b-v3-int8/`. Directories
 created by `adb` are `drwxrws---` owned by `shell`, which the app cannot enter: `chmod 771` them afterwards.
 
 ### Integration tests (real sshd, TUI and herdr-core)
