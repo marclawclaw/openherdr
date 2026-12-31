@@ -166,7 +166,7 @@ object HerdrProtocol {
     }
 
     val LIFECYCLE_EVENTS = listOf(
-        "workspace.created", "workspace.closed", "workspace.renamed",
+        "workspace.created", "workspace.closed", "workspace.renamed", "workspace.updated",
         "tab.created", "tab.closed", "tab.renamed",
         "pane.created", "pane.closed", "pane.exited", "pane.agent_detected",
     )

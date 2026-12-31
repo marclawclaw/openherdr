@@ -5,6 +5,7 @@ import dev.cambraia.openherdr.protocol.AgentStatus
 import dev.cambraia.openherdr.protocol.Pane
 import dev.cambraia.openherdr.protocol.TabInfo
 import dev.cambraia.openherdr.protocol.Workspace
+import dev.cambraia.openherdr.protocol.Worktree
 import dev.cambraia.openherdr.ui.describePanes
 import dev.cambraia.openherdr.ui.expandHome
 import org.junit.Assert.assertEquals
@@ -77,6 +78,56 @@ class TopologyTest {
         val tree = Topology.build(racing)
         assertEquals(listOf("w9:p1"), tree.single { it.workspace.id == "w9" }.panes.map { it.id })
         assertEquals("Tab ?", tree.single { it.workspace.id == "w9" }.tabs.single().title)
+    }
+
+    private fun checkout(number: Int, label: String, repo: String? = null, linked: Boolean = false) =
+        Workspace("w$number", number, label, worktree = repo?.let { Worktree("/src/$it/.git", linked) })
+
+    /** The workspaces of a real herdr session, with a blocked agent in one of apollo's worktrees. */
+    private val checkouts = Snapshot(
+        workspaces = listOf(
+            checkout(1, "zebra-fix", "zebra", linked = true), checkout(2, "plain"),
+            checkout(3, "apollo-fix", "apollo", linked = true), checkout(4, "apollo", "apollo"),
+            checkout(5, "apollo-feat"), checkout(6, "zebra-feat"),
+            checkout(7, "newone", "apollo", linked = true), checkout(8, "zebra", "zebra"), checkout(9, "apollo2"),
+        ),
+        panes = listOf(pane("w4:p1", "w4:t1", agent = "claude"), pane("w7:p1", "w7:t1", agent = "claude")),
+        agents = listOf(agent("w4:p1", "w4:t1", AgentStatus.Working), agent("w7:p1", "w7:t1", AgentStatus.Blocked)),
+    )
+
+    private fun shape(tree: List<WorkspaceNode>) = tree.map { ws -> ws.title to ws.worktrees.map { it.title } }
+
+    @Test
+    fun `linked worktrees sit in their main checkout, at the place of the repository's first workspace`() {
+        assertEquals(
+            listOf(
+                "zebra" to listOf("zebra-fix"), "plain" to emptyList(), "apollo" to listOf("apollo-fix", "newone"),
+                "apollo-feat" to emptyList(), "zebra-feat" to emptyList(), "apollo2" to emptyList(),
+            ),
+            shape(Topology.build(checkouts)),
+        )
+    }
+
+    @Test
+    fun `a blocked agent in a worktree shows on the main checkout without joining its own panes`() {
+        val tree = Topology.build(checkouts)
+        val apollo = tree.single { it.title == "apollo" }
+        assertEquals(AgentStatus.Blocked, apollo.status)
+        assertEquals(listOf("w4:p1"), apollo.panes.map { it.id })
+        assertEquals(listOf("w7:p1"), Topology.needsYou(tree).map { it.id })
+        assertEquals("w7:p1", Topology.find(tree, "w7:p1")?.id)
+    }
+
+    @Test
+    fun `a worktree without its main checkout and a second main checkout stay at the top`() {
+        val workspaces = listOf(
+            checkout(1, "orphan", "zebra", linked = true), checkout(2, "main", "apollo"),
+            checkout(3, "again", "apollo"), checkout(4, "fix", "apollo", linked = true),
+        )
+        assertEquals(
+            listOf("orphan" to emptyList(), "main" to listOf("fix"), "again" to emptyList()),
+            shape(Topology.build(Snapshot(workspaces = workspaces))),
+        )
     }
 
     @Test

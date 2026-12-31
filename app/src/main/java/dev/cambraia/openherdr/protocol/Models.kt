@@ -66,6 +66,15 @@ data class Workspace(
     val label: String = "",
     val focused: Boolean = false,
     @SerialName("agent_status") val status: AgentStatus = AgentStatus.Unknown,
+    val worktree: Worktree? = null,
+)
+
+/** The git checkout herdr opened a workspace on. Checkouts of one repository share [repoKey]. */
+@Serializable
+data class Worktree(
+    @SerialName("repo_key") val repoKey: String,
+    /** False for the repository's main checkout. */
+    @SerialName("is_linked_worktree") val linked: Boolean,
 )
 
 /** A tab inside a workspace (`tab.list`). */

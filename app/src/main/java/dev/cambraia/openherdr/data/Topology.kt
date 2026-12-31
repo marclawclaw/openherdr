@@ -31,20 +31,23 @@ data class TabNode(val tab: TabInfo, val panes: List<PaneNode>) {
         get() = tab.label.takeIf { it.isNotBlank() && it != tab.number.toString() } ?: "Tab ${tab.number.takeIf { it > 0 } ?: "?"}"
 }
 
-data class WorkspaceNode(val workspace: Workspace, val tabs: List<TabNode>) {
+/** [worktrees] are the linked git worktrees of the repository this workspace is the main checkout of. */
+data class WorkspaceNode(val workspace: Workspace, val tabs: List<TabNode>, val worktrees: List<WorkspaceNode> = emptyList()) {
     val title: String get() = workspace.label.ifBlank { "Workspace ${workspace.number}" }
+    /** The workspace's own panes only: close plans are checked against them. */
     val panes: List<PaneNode> get() = tabs.flatMap { it.panes }
+    val panesWithWorktrees: List<PaneNode> get() = panes + worktrees.flatMap { it.panes }
 
-    /** The most urgent agent status inside, or null when no pane runs an agent. */
+    /** The most urgent agent status inside, worktrees included, or null when no pane runs an agent. */
     val status: AgentStatus?
-        get() = panes.mapNotNull { it.agent?.status }.minByOrNull { it.attentionRank }
+        get() = panesWithWorktrees.mapNotNull { it.agent?.status }.minByOrNull { it.attentionRank }
 }
 
 object Topology {
     /**
      * Workspace → tab → pane, in herdr's own order. `pane.list` is authoritative for which panes
      * exist; tabs or workspaces missing from their lists (a race between reads) are synthesized
-     * so no pane ever disappears from view.
+     * so no pane ever disappears from view. Linked worktrees sit inside their main checkout.
      */
     fun build(snapshot: Snapshot): List<WorkspaceNode> {
         val agents = snapshot.agents.associateBy { it.paneId }
@@ -58,7 +61,7 @@ object Topology {
             .filter { id -> snapshot.workspaces.none { it.id == id } }
             .map { Workspace(id = it) }
 
-        return workspaces.sortedBy { it.number }.map { workspace ->
+        val nodes = workspaces.sortedBy { it.number }.map { workspace ->
             WorkspaceNode(
                 workspace,
                 tabs[workspace.id].orEmpty().sortedBy { it.number }.map { tab ->
@@ -66,14 +69,23 @@ object Topology {
                 },
             )
         }
+        return nestWorktrees(nodes)
+    }
+
+    /** A repository takes the place of its first listed checkout, as in herdr's own sidebar. */
+    private fun nestWorktrees(nodes: List<WorkspaceNode>): List<WorkspaceNode> {
+        val mains = nodes.filter { it.workspace.worktree?.linked == false }.groupBy { it.workspace.worktree?.repoKey }
+        return nodes
+            .groupBy { node -> node.workspace.worktree?.takeIf { it.linked }?.let { mains[it.repoKey]?.first() } ?: node }
+            .map { (parent, members) -> parent.copy(worktrees = members - parent) }
     }
 
     /** Blocked agents across all workspaces: pinned above the tree. */
     fun needsYou(tree: List<WorkspaceNode>): List<PaneNode> =
-        tree.flatMap { it.panes }.filter { it.agent?.status == AgentStatus.Blocked }
+        tree.flatMap { it.panesWithWorktrees }.filter { it.agent?.status == AgentStatus.Blocked }
 
     fun find(tree: List<WorkspaceNode>, paneId: String): PaneNode? =
-        tree.firstNotNullOfOrNull { ws -> ws.panes.firstOrNull { it.id == paneId } }
+        tree.firstNotNullOfOrNull { ws -> ws.panesWithWorktrees.firstOrNull { it.id == paneId } }
 
     /** `/usr/bin/node server.js --port 3000` → `node server.js --port 3000`. */
     fun shortCommand(cmdline: String): String {

@@ -61,6 +61,7 @@ herdr-app, xvfb-run and dbus-run-session in a private app home and virtual displ
 - `data/Topology` — pure workspace → tab → pane tree from `workspace.list`, `tab.list`, `pane.list` and, for panes
   without an agent, `pane.process_info` (foreground command, null at the shell prompt). Plain terminals are first-class:
   they open in the same terminal view and accept commands (send_text + Enter, which is all `herdr pane run` does).
+  A linked git worktree (`worktree` in `workspace.list`) nests in its main checkout's node; `panes` stays the node's own.
   `TerminalBackend` adapts TUI and core to that shared snapshot. Each backend refreshes, subscribes
   and reconnects independently on one pinned SSH transport. IDs include profile, backend, instance and object type.
   `CoreTopology` joins live terminal addresses to machine-local `herdr-app` layout documents, keeps unmatched
@@ -105,8 +106,9 @@ herdr-app, xvfb-run and dbus-run-session in a private app home and virtual displ
 - Visual identity "Graphite" (`ui/Theme.kt`): always dark, near-white primary, color only for agent status. The
   neutrals are one OKLCH hue (270) at chroma 0.006, stepped in lightness only (page L 0.205, each surface ~0.035
   lighter); every text color keeps WCAG AA (4.5:1) on the surfaces it sits on. Derive new steps in OKLCH, not by eye.
-- Home hierarchy: tabs are the prominent sections, the workspace is a quiet label above them; both fold. New panes
-  are `pane.split` on the tab's last pane with `focus: false`.
+- Home hierarchy: tabs are the prominent sections, the workspace is a quiet label above them; both fold. A linked
+  worktree's workspace sits on its main checkout's rail and folds with it. New panes are `pane.split`
+  on the tab's last pane with `focus: false`.
 - Session files hold whole messages, so the chat cannot stream: new replies wipe in (`Modifier.reveal`) and a
   "Working" row shows while the agent's status is working. Unbounded for headings, Geist for text, Geist Mono for code (bundled, OFL, `licenses/`).
 - Tests ship with the code. Run the mutation spot-checks for security-relevant logic (pinning, signatures).
