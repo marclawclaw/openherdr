@@ -79,7 +79,7 @@ fun ShortcutsScreen(row: List<Shortcut>, onChange: (List<Shortcut>) -> Unit, onB
                     }
                 }
             }
-            Box(Modifier.heightIn(min = 48.dp).padding(top = 4.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.padding(top = 4.dp).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                 if (selected != null) {
                     Keys {
                         Action("Move left", enabled = selected != row.first()) { onChange(row.moved(selected, -1)) }
@@ -95,10 +95,7 @@ fun ShortcutsScreen(row: List<Shortcut>, onChange: (List<Shortcut>) -> Unit, onB
             }
 
             SectionLabel("Add a button")
-            Segmented(KeyModifier.entries.map { it.name }, modifier.ordinal, { modifier = KeyModifier.entries[it] }, Modifier.padding(bottom = 8.dp))
-            Keys {
-                Shortcut.named(modifier).forEach { shortcut -> KeyButton(shortcut, enabled = shortcut !in row) { add(shortcut) } }
-            }
+            Segmented(KeyModifier.entries.map { it.name }, modifier.ordinal, { modifier = KeyModifier.entries[it] })
             val shortcut = typed.singleOrNull()?.let { Shortcut.typed(modifier, it) }
             val addTyped = { if (shortcut != null && shortcut !in row) add(shortcut) }
             val unusable = typed.isNotEmpty() && shortcut == null
@@ -108,7 +105,7 @@ fun ShortcutsScreen(row: List<Shortcut>, onChange: (List<Shortcut>) -> Unit, onB
                 KeyModifier.Alt -> "Use a to z or 0 to 9."
                 KeyModifier.Shift -> "Use a to z."
             }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     // A second character replaces the first.
                     typed, { typed = it.trim().takeLast(1) }, label = { Text("Letter, digit or symbol") }, singleLine = true,
@@ -128,6 +125,9 @@ fun ShortcutsScreen(row: List<Shortcut>, onChange: (List<Shortcut>) -> Unit, onB
                 )
                 // Level with the field's box, which starts below its label.
                 Button(enabled = shortcut != null && shortcut !in row, onClick = addTyped, modifier = Modifier.padding(top = 12.dp)) { Text("Add") }
+            }
+            Keys {
+                Shortcut.named(modifier).forEach { shortcut -> KeyButton(shortcut, enabled = shortcut !in row) { add(shortcut) } }
             }
 
             OutlinedButton(enabled = row != Shortcut.Default, onClick = { confirmRestore = true }, modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
