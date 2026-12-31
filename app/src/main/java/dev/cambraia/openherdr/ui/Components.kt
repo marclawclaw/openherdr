@@ -1,5 +1,6 @@
 package dev.cambraia.openherdr.ui
 
+import android.content.ClipData
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,11 +13,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
@@ -30,13 +34,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -52,6 +63,8 @@ import dev.cambraia.openherdr.protocol.AgentStatus
 import dev.cambraia.openherdr.protocol.Ansi
 import dev.cambraia.openherdr.protocol.AnsiText
 import dev.cambraia.openherdr.ssh.HostKeyPin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 data class StatusStyle(val label: String, val container: Color, val content: Color)
 
@@ -188,6 +201,41 @@ fun Fingerprint(text: String) {
     }
 }
 
+/** [text] in a box with a button that copies [copy], for what the user has to type or compare on another machine. */
+@Composable
+private fun CopyBox(text: String, copy: String, button: String) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var copies by remember { mutableIntStateOf(0) }
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copies) {
+        if (copies == 0) return@LaunchedEffect
+        copied = true
+        delay(2_000)
+        copied = false
+    }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.fillMaxWidth()) {
+            SelectionContainer {
+                Text(text, fontFamily = Mono, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp))
+            }
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("OpenHerdr", copy)))
+                        copies++
+                    }
+                },
+                modifier = Modifier.align(Alignment.End),
+            ) { Text(if (copied) "Copied" else button) }
+        }
+    }
+}
+
+/** Prints the fingerprint of the server's own copy of [pin], to compare with the one it presented. */
+internal fun hostKeyCommand(pin: HostKeyPin): String =
+    "ssh-keygen -lf /etc/ssh/ssh_host_${pin.keyType.removePrefix("ssh-").substringBefore("-sha2")}_key.pub"
+
 @Composable
 fun TrustHostDialog(host: String, pin: HostKeyPin, onTrust: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
@@ -195,14 +243,11 @@ fun TrustHostDialog(host: String, pin: HostKeyPin, onTrust: () -> Unit, onCancel
         icon = { Icon(Icons.Default.Lock, contentDescription = null) },
         title = { Text("Trust this server?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("First connection to $host. Check that this fingerprint matches the server before trusting it:")
-                Fingerprint("${pin.keyType}\n${pin.fingerprint}")
-                Text(
-                    "On the server run: ssh-keygen -lf /etc/ssh/ssh_host_${pin.keyType.removePrefix("ssh-").substringBefore("-sha2")}_key.pub",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                CopyBox("${pin.keyType}\n${pin.fingerprint}", copy = pin.fingerprint, button = "Copy fingerprint")
+                Text("To see it, run this on the server:")
+                CopyBox(hostKeyCommand(pin), copy = hostKeyCommand(pin), button = "Copy command")
             }
         },
         confirmButton = { TextButton(onClick = onTrust) { Text("Trust and connect") } },
