@@ -94,7 +94,7 @@ be installed at once, and each has its own device key, servers and settings.
 - Dashboard of every herdr agent grouped by workspace and tab, with live status (needs you / working / done / idle)
 - **Chat view** of Claude Code, Codex and Pi conversations (messages, Markdown, tool calls with their output),
   read from the agent's own session file over SFTP. The colored terminal is one tap away.
-- One-tap answers (`y`, `n`, `Enter`, `1`–`3`, arrows, `Esc`, `Ctrl+C`), with the waiting prompt shown inline
+- One-tap answers (`y`, `n`, `Enter`, `1`–`3`, arrows, `Esc`, `Ctrl+C`, or the keys you pick in Settings), with the waiting prompt shown inline
 - Plain terminals are first-class: open them in the same terminal view and run commands
 - Hidden text for passwords in plain terminals. It turns on by itself at prompts such as `sudo`'s, and is never saved.
 - Create workspaces, tabs and panes, optionally starting `claude` or `pi`. New panes open in the background so

@@ -32,6 +32,7 @@ The fixture then holds:
 - [Chat with an agent](./chat.md): read, send, answer a permission prompt or a question, notifications.
 - [Workspaces](./workspaces.md): the board, and creating, renaming and closing workspaces, tabs and panes.
 - [Terminal view](./terminal.md): read a pane, run a command, send keys, interrupt.
+- [Shortcut buttons](./shortcuts.md): choose the keys in the row above the message field.
 - [Herdr desktop](./desktop.md): the same for terminals of herdr-core.
 
 Dictation is not mapped. It needs a 490 MB speech model and a microphone, and the emulator starts without audio.

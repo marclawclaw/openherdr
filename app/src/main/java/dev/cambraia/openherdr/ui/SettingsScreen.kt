@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.cambraia.openherdr.data.Shortcut
 import dev.cambraia.openherdr.voice.SpeechModel
 
 data class SettingsInfo(
@@ -30,9 +31,9 @@ data class SettingsInfo(
     val version: String,
 )
 
-/** Settings tab: device key, voice dictation and what the app does (and does not) do. */
+/** Settings tab: device key, shortcut buttons, voice dictation and what the app does (and does not) do. */
 @Composable
-fun SettingsTab(info: SettingsInfo, bottomInset: Dp, onDeviceKey: () -> Unit) {
+fun SettingsTab(info: SettingsInfo, shortcuts: List<Shortcut>, bottomInset: Dp, onDeviceKey: () -> Unit, onShortcuts: () -> Unit) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomInset),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -42,19 +43,22 @@ fun SettingsTab(info: SettingsInfo, bottomInset: Dp, onDeviceKey: () -> Unit) {
 
         item { SectionLabel("Security") }
         item {
-            Panel(Modifier.fillMaxWidth(), onClick = onDeviceKey) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Leading(Glyphs.Key)
-                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                        Text("Device key", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            info.keyFingerprint ?: "Creating…",
-                            fontFamily = Mono, fontSize = 12.sp, color = Graphite.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        info.keyProtection?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Graphite.faint) }
-                    }
-                    Icon(Glyphs.Chevron, contentDescription = null, tint = Graphite.faint)
-                }
+            LinkPanel(Glyphs.Key, "Device key", onDeviceKey) {
+                Text(
+                    info.keyFingerprint ?: "Creating…",
+                    fontFamily = Mono, fontSize = 12.sp, color = Graphite.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                info.keyProtection?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Graphite.faint) }
+            }
+        }
+
+        item { SectionLabel("Terminal") }
+        item {
+            LinkPanel(Glyphs.Keyboard, "Shortcut buttons", onShortcuts) {
+                Text(
+                    shortcuts.joinToString("  ") { it.label }.ifEmpty { "None" },
+                    style = MaterialTheme.typography.bodySmall, color = Graphite.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
 
@@ -104,6 +108,21 @@ fun SettingsTab(info: SettingsInfo, bottomInset: Dp, onDeviceKey: () -> Unit) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** A setting that opens its own screen, with its present value under the title. */
+@Composable
+private fun LinkPanel(icon: ImageVector, title: String, onClick: () -> Unit, value: @Composable () -> Unit) {
+    Panel(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Leading(icon)
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                value()
+            }
+            Icon(Glyphs.Chevron, contentDescription = null, tint = Graphite.faint)
         }
     }
 }
