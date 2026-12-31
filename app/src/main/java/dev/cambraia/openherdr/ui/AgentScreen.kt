@@ -153,6 +153,7 @@ import dev.cambraia.openherdr.voice.Dictation
 import dev.cambraia.openherdr.voice.DictationState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -491,7 +492,7 @@ fun AgentScreen(
                     if (chatMode) {
                         ChatView(chat, answered, online, onAnswer = ::answer, onOpenTerminal = { mode = 1 }, sent = sent, working = agent?.status == AgentStatus.Working)
                     } else {
-                        TerminalView(output, backend.ansi, claude = agent?.let(TranscriptLocator::format) == TranscriptFormat.Claude) { if (!showChat) Acknowledge(outputTurn) }
+                        TerminalView(output, backend.ansi, claude = agent?.let(TranscriptLocator::format) == TranscriptFormat.Claude, sent = sent) { if (!showChat) Acknowledge(outputTurn) }
                     }
                 }
             }
@@ -964,11 +965,20 @@ private fun OptionRow(number: Int, option: ChatItem.Option, enabled: Boolean, on
 }
 
 @Composable
-private fun TerminalView(output: String, ansi: Boolean, claude: Boolean, presented: @Composable () -> Unit) {
+private fun TerminalView(output: String, ansi: Boolean, claude: Boolean, sent: Int, presented: @Composable () -> Unit) {
     val scroll = rememberScrollState()
     if (output.isNotEmpty() && scroll.value == scroll.maxValue) presented()
-    LaunchedEffect(output) {
-        if (scroll.maxValue - scroll.value < 400) scroll.animateScrollTo(scroll.maxValue)
+    // Follows its end as the chat does: until the user scrolls away, judged when a scroll settles.
+    var follow by remember { mutableStateOf(true) }
+    LaunchedEffect(scroll) {
+        // The first value comes before the text is laid out, when the end is not known yet.
+        snapshotFlow { scroll.isScrollInProgress }.drop(1).collect { scrolling -> if (!scrolling) follow = !scroll.canScrollForward }
+    }
+    LaunchedEffect(sent) { follow = true }
+    LaunchedEffect(scroll.maxValue, follow) {
+        // A cleared screen can bring its end back into view without a scroll.
+        if (!scroll.canScrollForward) follow = true
+        if (follow && !scroll.isScrollInProgress) scroll.scrollTo(scroll.maxValue)
     }
     Surface(
         color = Terminal.background,

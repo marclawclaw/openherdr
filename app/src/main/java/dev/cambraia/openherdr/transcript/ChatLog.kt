@@ -114,6 +114,11 @@ class ChatLog(private val format: TranscriptFormat) {
     private fun userText(raw: String) {
         val text = raw.trim()
         if (text.isEmpty()) return
+        // Esc, or Deny on a permission prompt, is recorded as if the user had written this.
+        if (text == "[Request interrupted by user]" || text == "[Request interrupted by user for tool use]") {
+            add(ChatItem.Assistant(nextKey(), "*Interrupted*"))
+            return
+        }
         // Only a leading tag that is also closed marks a harness notice; a prompt that merely starts with '<' is the user's.
         if (HARNESS_TAG.containsMatchIn(text)) {
             val command = Regex("<command-name>([^<]+)</command-name>").find(text)?.groupValues?.get(1) ?: return

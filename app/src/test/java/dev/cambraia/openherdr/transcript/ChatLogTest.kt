@@ -90,4 +90,16 @@ class ChatLogTest {
         log.append("not json")
         assertEquals(listOf(ChatItem.User("i0", "/compact keep tests")), log.snapshot())
     }
+
+    @Test
+    fun claudeInterruptionIsNotShownAsTheUsersWords() {
+        val log = ChatLog(TranscriptFormat.Claude)
+        log.append("""{"parentUuid":"e8f9b5c0","isSidechain":false,"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]},"rowSource":"harness","userType":"external","entrypoint":"cli","version":"2.1.358"}""")
+        log.append("""{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}""")
+        log.append("""{"type":"user","message":{"role":"user","content":"Why does it say [Request interrupted by user]?"}}""")
+        assertEquals(
+            listOf(ChatItem.Assistant("i0", "*Interrupted*"), ChatItem.Assistant("i1", "*Interrupted*"), ChatItem.User("i2", "Why does it say [Request interrupted by user]?")),
+            log.snapshot(),
+        )
+    }
 }

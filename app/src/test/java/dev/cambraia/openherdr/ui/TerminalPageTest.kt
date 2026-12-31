@@ -43,4 +43,11 @@ class TerminalPageTest {
         assertEquals("[work] devops\n❯\n┌──────────────┐", page.text.text)
         assertEquals(listOf(0), page.rules)
     }
+
+    @Test fun `the dashed lines around a command waiting for permission are rules`() {
+        val dashes = "╌".repeat(123)
+        val page = page(" Create approved.txt\n\n$dashes\n touch approved.txt\n$dashes\n\n Do you want to proceed?")
+        assertEquals(" Create approved.txt\n\n\n touch approved.txt\n\n\n Do you want to proceed?", page.text.text)
+        assertEquals(2, page.rules.size)
+    }
 }
