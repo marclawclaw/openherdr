@@ -34,3 +34,18 @@ sh "$here/install.sh" >/dev/null
 is 'installing twice adds one entry and keeps other settings' 'opus 2 1 mine' \
     "$(jq -r '"\(.model) \(.hooks.SessionStart|length) \(.hooks.SessionEnd|length) \(.hooks.SessionStart[0].hooks[0].command)"' "$HOME/.claude/settings.json")"
 is 'the first settings are kept' 1 "$(jq '.hooks.SessionStart | length' "$HOME/.claude/settings.json.before-openherdr")"
+
+# Piped, as from curl. The stand-in curl serves the checkout, and a file in the current directory must not be used.
+hook=$HOME/.claude/hooks/openherdr-session.sh
+printf '#!/bin/sh\n[ ! -e "$HOME/offline" ] || exit 22\necho "$2" >"$HOME/url"\ncp "%s/openherdr-session.sh" "$4"\n' "$here" >"$HOME/.local/bin/curl"
+chmod +x "$HOME/.local/bin/curl"
+mkdir "$HOME/elsewhere" && cd "$HOME/elsewhere" && echo wrong >openherdr-session.sh
+rm "$hook"
+PATH="$HOME/.local/bin:$PATH" sh <"$here/install.sh" >/dev/null
+cmp "$here/openherdr-session.sh" "$hook" && [ -x "$hook" ]
+is 'piped, it downloads the hook' /contrib/claude-hook/openherdr-session.sh "$(sed 's|.*/main||' "$HOME/url")"
+before=$(cat "$HOME/.claude/settings.json")
+touch "$HOME/offline"
+if PATH="$HOME/.local/bin:$PATH" sh <"$here/install.sh" >/dev/null 2>&1; then echo "FAIL: it hid a failed download"; exit 1; fi
+is 'a failed download changes nothing' "$before" "$(cat "$HOME/.claude/settings.json")"
+cmp "$here/openherdr-session.sh" "$hook"
