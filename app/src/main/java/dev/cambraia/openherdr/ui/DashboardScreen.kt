@@ -1,7 +1,9 @@
 package dev.cambraia.openherdr.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,16 +18,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,15 +42,21 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.takeOrElse
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -54,7 +66,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.cambraia.openherdr.data.FilterField
 import dev.cambraia.openherdr.data.PaneNode
+import dev.cambraia.openherdr.data.SessionFilter
 import dev.cambraia.openherdr.data.TabNode
 import dev.cambraia.openherdr.data.Topology
 import dev.cambraia.openherdr.data.WorkspaceNode
@@ -114,8 +128,8 @@ fun AgentsTab(
     onDeviceKey: () -> Unit,
     onTrust: (Connection.NeedsTrust) -> Unit,
     onDisconnect: () -> Unit,
-    filter: String,
-    onFilter: (String) -> Unit,
+    filter: SessionFilter,
+    onFilter: (SessionFilter) -> Unit,
     compact: Boolean,
     onCompact: (Boolean) -> Unit,
     /** The destination last used for a new workspace on this server, when it has one. */
@@ -277,34 +291,26 @@ fun AgentsTab(
                 fun folded(id: String) = matches == null && id in collapsed
                 fun toggle(id: String): (() -> Unit)? = if (matches != null) null else ({ if (!collapsed.remove(id)) collapsed.add(id) })
                 // Each new filter shows its results from the top, so the field stays in view after scrolling them.
-                val refilter = { text: String -> onFilter(text); listState.requestScrollToItem(0) }
+                val refilter = { changed: SessionFilter -> onFilter(changed); listState.requestScrollToItem(0) }
                 item(key = "filter") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        FilterField(filter, refilter, Modifier.weight(1f))
+                    FilterBar(filter, refilter) {
                         CompactToggle(compact, onCompact)
-                        if (matches == null) {
-                            val allFolded = Topology.allFolded(tree, collapsed)
-                            IconButton(onClick = {
-                                val folds = if (allFolded) Topology.unfoldAll(tree, collapsed) else Topology.foldAll(tree, collapsed)
-                                collapsed.clear()
-                                collapsed.addAll(folds)
-                            }) {
-                                Icon(
-                                    if (allFolded) Glyphs.UnfoldMore else Glyphs.UnfoldLess,
-                                    contentDescription = if (allFolded) "Expand all" else "Collapse all",
-                                    tint = Graphite.muted,
-                                )
-                            }
+                        if (matches == null) FoldAllButton(Topology.allFolded(tree, collapsed)) { folded ->
+                            val folds = if (folded) Topology.unfoldAll(tree, collapsed) else Topology.foldAll(tree, collapsed)
+                            collapsed.clear()
+                            collapsed.addAll(folds)
                         }
                     }
                 }
+                if (snapshot.agents.isNotEmpty() || filter.statuses.isNotEmpty()) item(key = "summary") {
+                    Summary(snapshot.agents, size, filter.statuses) { refilter(filter.copy(statuses = it)) }
+                }
                 if (matches != null && matches.isEmpty()) item(key = "no-match") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("No sessions match “${filter.trim()}”", color = Graphite.muted, textAlign = TextAlign.Center)
-                        TextButton(onClick = { refilter("") }) { Text("Clear filter") }
+                        Text("No sessions match ${filter.describe()}", color = Graphite.muted, textAlign = TextAlign.Center)
+                        TextButton(onClick = { refilter(SessionFilter(field = filter.field)) }) { Text("Clear filter") }
                     }
                 }
-                if (matches == null && snapshot.agents.isNotEmpty()) item(key = "summary") { Summary(snapshot.agents, size) }
                 // While filtering, a waiting agent shows once, in its place in the tree.
                 val waiting = if (matches == null) Topology.needsYou(tree) else emptyList()
                 if (waiting.isNotEmpty()) {
@@ -430,7 +436,34 @@ fun AgentsTab(
 }
 
 @Composable
-private fun FilterField(value: String, onValue: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun FilterBar(filter: SessionFilter, onFilter: (SessionFilter) -> Unit, buttons: @Composable () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.onFocusChanged { focused = it.hasFocus }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilterText(filter.text, { onFilter(filter.copy(text = it)) }, Modifier.weight(1f))
+            buttons()
+        }
+        AnimatedVisibility(focused || filter.text.isNotBlank() || filter.field != null) {
+            Row(
+                Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                (listOf(null) + FilterField.entries).forEach { field ->
+                    val selected = filter.field == field
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onFilter(filter.copy(field = if (selected) null else field)) },
+                        label = { Text(field?.label ?: "All") },
+                        modifier = Modifier.semantics { role = Role.RadioButton },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterText(value: String, onValue: (String) -> Unit, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
     TextField(
         value = value,
@@ -466,22 +499,53 @@ private fun CompactToggle(compact: Boolean, onCompact: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Summary(agents: List<Agent>, size: BoardSize) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat("Need you", agents.count { it.status == AgentStatus.Blocked }, AgentStatus.Blocked, size, Modifier.weight(1f))
-        Stat("Working", agents.count { it.status == AgentStatus.Working }, AgentStatus.Working, size, Modifier.weight(1f))
-        Stat("Done", agents.count { it.status == AgentStatus.Done }, AgentStatus.Done, size, Modifier.weight(1f))
+private fun FoldAllButton(allFolded: Boolean, onToggle: (allFolded: Boolean) -> Unit) {
+    IconButton(onClick = { onToggle(allFolded) }) {
+        Icon(
+            if (allFolded) Glyphs.UnfoldMore else Glyphs.UnfoldLess,
+            contentDescription = if (allFolded) "Expand all" else "Collapse all",
+            tint = Graphite.muted,
+        )
+    }
+}
+
+private val summaryStatuses = mapOf(AgentStatus.Blocked to "Need you", AgentStatus.Working to "Working", AgentStatus.Done to "Done")
+
+private fun SessionFilter.describe(): String = listOfNotNull(
+    text.trim().ifEmpty { null }?.let { term -> "“$term”" + field?.let { " in ${it.label}" }.orEmpty() },
+    summaryStatuses.filterKeys { it in statuses }.values.joinToString(" or ").ifEmpty { null },
+).joinToString(" with status ")
+
+@Composable
+private fun Summary(agents: List<Agent>, size: BoardSize, selected: Set<AgentStatus>, onSelect: (Set<AgentStatus>) -> Unit) {
+    // Material keeps 48dp free for a control, which would bring back the space that the compact row saves.
+    val touch = size.headerHeight.takeOrElse { LocalMinimumInteractiveComponentSize.current }
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides touch) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            summaryStatuses.forEach { (status, label) ->
+                Stat(label, agents.count { it.status == status }, status, status in selected, size, Modifier.weight(1f)) {
+                    onSelect(if (status in selected) selected - status else selected + status)
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun Stat(label: String, count: Int, status: AgentStatus, size: BoardSize, modifier: Modifier) {
+private fun Stat(label: String, count: Int, status: AgentStatus, selected: Boolean, size: BoardSize, modifier: Modifier, onClick: () -> Unit) {
     val loud = status == AgentStatus.Blocked && count > 0
     @Composable
     fun Count() = Text("$count", style = size.statCount(MaterialTheme.typography), color = if (count > 0) status.hue() else Graphite.faint)
     @Composable
     fun Label() = Text(label, style = MaterialTheme.typography.labelMedium, color = Graphite.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Panel(modifier, shape = size.shape(MaterialTheme.shapes), color = if (loud) MaterialTheme.colorScheme.errorContainer else Graphite.raised) {
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier.semantics { role = Role.Checkbox },
+        shape = size.shape(MaterialTheme.shapes),
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, LitEdge),
+        color = if (loud) MaterialTheme.colorScheme.errorContainer else Graphite.raised,
+    ) {
         if (size.statStacked) Column(Modifier.padding(size.statPadding)) { Count(); Label() }
         else Row(Modifier.padding(size.statPadding), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Count(); Label() }
     }

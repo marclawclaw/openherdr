@@ -44,6 +44,18 @@ data class WorkspaceNode(val workspace: Workspace, val tabs: List<TabNode>, val 
         get() = panesWithWorktrees.mapNotNull { it.agent?.status }.minByOrNull { it.attentionRank }
 }
 
+/** What the list shows about a session, by kind: a filter searches one of these or all of them. */
+enum class FilterField(val label: String) {
+    Name("Name"),
+    Workspace("Workspace"),
+    Tab("Tab"),
+    Agent("Agent"),
+    Directory("Directory"),
+}
+
+/** A null [field] searches every one, and no [statuses] keep them all. */
+data class SessionFilter(val text: String = "", val field: FilterField? = null, val statuses: Set<AgentStatus> = emptySet())
+
 object Topology {
     /**
      * Workspace → tab → pane, in herdr's own order. `pane.list` is authoritative for which panes
@@ -89,19 +101,28 @@ object Topology {
         tree.firstNotNullOfOrNull { ws -> ws.panesWithWorktrees.firstOrNull { it.id == paneId } }
 
     /**
-     * Ids of the panes [filter] finds, or null when it is blank. Every term must occur in something the
-     * list shows for the pane, its tab, workspace and main checkout included. The tree is left whole
+     * Ids of the panes [filter] finds, or null when it has neither text nor statuses. Every term must occur in
+     * something the list shows for the pane, its tab, workspace and main checkout included. The tree is left whole
      * because closing and creating act on all of a group, not on the part the filter shows.
      */
-    fun matching(tree: List<WorkspaceNode>, filter: String, home: String?): Set<String>? {
-        val terms = filter.split(Regex("\\s+")).filter { it.isNotEmpty() }.ifEmpty { return null }
+    fun matching(tree: List<WorkspaceNode>, filter: SessionFilter, home: String?): Set<String>? {
+        val terms = filter.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (terms.isEmpty() && filter.statuses.isEmpty()) return null
+        val fields = filter.field?.let(::listOf) ?: FilterField.entries
         return buildSet {
             fun search(ws: WorkspaceNode, above: String?): Unit = ws.tabs.forEach { tab -> tab.panes.forEach { node ->
-                // A pane's title and detail already show its command.
-                val shown = listOfNotNull(
-                    above, ws.title, tab.title, node.title, node.detail, node.agent?.label, node.agent?.agent, node.cwd?.let { tilde(it, home) },
-                )
-                if (terms.all { term -> shown.any { it.contains(term, ignoreCase = true) } }) add(node.id)
+                val shown = fields.flatMap { field ->
+                    when (field) {
+                        // A pane's title and detail already show its command.
+                        FilterField.Name -> listOf(node.title, node.detail)
+                        FilterField.Workspace -> listOf(above, ws.title)
+                        FilterField.Tab -> listOf(tab.title)
+                        FilterField.Agent -> listOf(node.agent?.label, node.agent?.agent)
+                        FilterField.Directory -> listOf(node.cwd?.let { tilde(it, home) })
+                    }
+                }.filterNotNull()
+                val wanted = filter.statuses.isEmpty() || node.agent?.status in filter.statuses
+                if (wanted && terms.all { term -> shown.any { it.contains(term, ignoreCase = true) } }) add(node.id)
             } }
             tree.forEach { ws ->
                 search(ws, above = null)

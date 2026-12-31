@@ -132,7 +132,8 @@ class TopologyTest {
         )
     }
 
-    private fun matching(filter: String, from: Snapshot = snapshot) = Topology.matching(Topology.build(from), filter, from.home)
+    private fun matching(text: String, from: Snapshot = snapshot, field: FilterField? = null) =
+        Topology.matching(Topology.build(from), SessionFilter(text, field), from.home)
 
     @Test
     fun `a filter finds panes by anything the list shows for them`() {
@@ -207,6 +208,78 @@ class TopologyTest {
     fun `unfold all opens workspaces, worktrees and tabs of this server only`() {
         val folded = listOf("w1", "w2", "w3", "w1:t1", "w2:t1", "other", "other:t1")
         assertEquals(setOf("other", "other:t1"), Topology.unfoldAll(foldable, folded))
+    }
+
+    /** Each field's word is in that field of one session and in no other field of any. */
+    private val worded = Snapshot(
+        workspaces = listOf(Workspace("w1", number = 1, label = "harbor"), Workspace("w2", number = 2, label = "plain")),
+        tabs = listOf(TabInfo("w1:t1", "w1", number = 1, label = "logs"), TabInfo("w2:t1", "w2", number = 1, label = "notes")),
+        panes = listOf(
+            pane("w1:p1", "w1:t1", agent = "codex", label = "deploy", cwd = "/home/user/billing"),
+            pane("w2:p1", "w2:t1", cwd = "/srv"),
+        ),
+        agents = listOf(agent("w1:p1", "w1:t1", AgentStatus.Working, "codex")),
+        home = "/home/user",
+    )
+
+    @Test
+    fun `a filter on one field finds only what that field shows`() {
+        val words = mapOf(
+            "deploy" to FilterField.Name, "login" to FilterField.Name, "harbor" to FilterField.Workspace,
+            "logs" to FilterField.Tab, "codex" to FilterField.Agent, "~/billing" to FilterField.Directory,
+        )
+        assertEquals(FilterField.entries.toSet(), words.values.toSet())
+        words.forEach { (word, home) ->
+            FilterField.entries.forEach { field ->
+                assertEquals("$word in $field", if (field == home) setOf("w1:p1") else emptySet(), matching(word, worded, field))
+            }
+            assertEquals("$word anywhere", setOf("w1:p1"), matching(word, worded))
+        }
+    }
+
+    @Test
+    fun `a filter on one field needs every term in that field`() {
+        assertEquals(setOf("w1:p1"), matching("login deploy", worded, FilterField.Name))
+        assertEquals(setOf("w1:p1"), matching("deploy harbor", worded))
+        assertEquals(emptySet<String>(), matching("deploy harbor", worded, FilterField.Name))
+        assertEquals(emptySet<String>(), matching("deploy harbor", worded, FilterField.Workspace))
+    }
+
+    @Test
+    fun `a filter on the workspace finds a worktree by its main checkout`() {
+        assertEquals(setOf("w4:p1", "w7:p1"), matching("apollo", checkouts, FilterField.Workspace))
+        assertEquals(setOf("w7:p1"), matching("apollo newone", checkouts, FilterField.Workspace))
+        assertEquals(emptySet<String>(), matching("apollo", checkouts, FilterField.Tab))
+    }
+
+    @Test
+    fun `a field without text filters nothing`() {
+        FilterField.entries.forEach { assertNull(it.label, matching(" ", field = it)) }
+    }
+
+    @Test
+    fun `a filter on statuses finds the agents in any of them`() {
+        val tree = Topology.build(checkouts)
+        fun found(text: String, vararg statuses: AgentStatus) =
+            Topology.matching(tree, SessionFilter(text, statuses = statuses.toSet()), checkouts.home)
+        assertEquals(setOf("w7:p1"), found("", AgentStatus.Blocked))
+        assertEquals(setOf("w4:p1"), found("", AgentStatus.Working))
+        assertEquals(setOf("w4:p1", "w7:p1"), found("", AgentStatus.Blocked, AgentStatus.Working))
+        assertEquals("text and status together", setOf("w7:p1"), found("apollo", AgentStatus.Blocked))
+        assertEquals("text of another status", emptySet<String>(), found("newone", AgentStatus.Working))
+        assertEquals(emptySet<String>(), found("", AgentStatus.Done))
+    }
+
+    @Test
+    fun `a filter on done finds the agent that finished`() {
+        val finished = checkouts.copy(agents = checkouts.agents.map { if (it.paneId == "w4:p1") it.copy(status = AgentStatus.Done) else it })
+        assertEquals(setOf("w4:p1"), Topology.matching(Topology.build(finished), SessionFilter(statuses = setOf(AgentStatus.Done)), null))
+    }
+
+    @Test
+    fun `a filter on statuses leaves out plain terminals`() {
+        val done = Snapshot(panes = listOf(pane("w1:p1", "w1:t1").copy(status = AgentStatus.Done)))
+        assertEquals(emptySet<String>(), Topology.matching(Topology.build(done), SessionFilter(statuses = setOf(AgentStatus.Done)), null))
     }
 
     @Test
