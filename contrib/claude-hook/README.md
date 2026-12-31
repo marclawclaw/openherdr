@@ -7,10 +7,11 @@ plain text. This Claude Code hook labels each Herdr desktop terminal with its se
 This is for Claude run directly in the terminal. For Claude in a container started by
 [apod](https://github.com/fryorcraken/apod), apod sets the labels itself, and this hook is not needed.
 
+Prerequisite: `jq` (`sudo dnf install jq` on Fedora).
+
 On the computer that runs Herdr desktop:
 
 ```sh
-sudo dnf install jq   # Fedora
 curl -fsSL https://raw.githubusercontent.com/marclawclaw/openherdr/main/contrib/claude-hook/install.sh | sh
 ```
 
