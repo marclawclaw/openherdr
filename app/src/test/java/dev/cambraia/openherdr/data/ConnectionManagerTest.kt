@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -21,6 +22,7 @@ import dev.cambraia.openherdr.ssh.SocketUnavailable
 import org.junit.Assert.assertThrows
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -213,7 +215,12 @@ class ConnectionManagerTest {
         val needs = waitFor("needs trust", { m.connection.value }) { it is Connection.NeedsTrust } as Connection.NeedsTrust
         assertEquals(pin, needs.failure.pin)
 
+        // The foreground service stops itself when it sees Idle, and only connecting from the list starts it again.
+        // Unconfined, like the service's collector on the main thread, sees every state and not just the last one.
+        val seen = CopyOnWriteArrayList<Connection>()
+        scope.launch(Dispatchers.Unconfined) { m.connection.collect(seen::add) }
         m.trust(needs)
+        assertFalse("$seen", Connection.Idle in seen)
         assertEquals(pin, pins.get("10.0.0.2"))
         waitFor("connected", { m.connection.value }) { it is Connection.Connected }
         val snap = waitFor("loaded", { m.snapshot.value }) { it.loaded }
