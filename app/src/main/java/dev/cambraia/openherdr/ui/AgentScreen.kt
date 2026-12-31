@@ -461,7 +461,7 @@ fun AgentScreen(
                     if (chatMode) {
                         ChatView(chat, answered, online, onAnswer = ::answer, onOpenTerminal = { mode = 1 }, sent = sent, working = agent?.status == AgentStatus.Working)
                     } else {
-                        TerminalView(output, backend.ansi) { if (!showChat) Acknowledge(outputTurn) }
+                        TerminalView(output, backend.ansi, claude = agent?.let(TranscriptLocator::format) == TranscriptFormat.Claude) { if (!showChat) Acknowledge(outputTurn) }
                     }
                 }
             }
@@ -908,7 +908,7 @@ private fun OptionRow(number: Int, option: ChatItem.Option, enabled: Boolean, on
 }
 
 @Composable
-private fun TerminalView(output: String, ansi: Boolean, presented: @Composable () -> Unit) {
+private fun TerminalView(output: String, ansi: Boolean, claude: Boolean, presented: @Composable () -> Unit) {
     val scroll = rememberScrollState()
     if (output.isNotEmpty() && scroll.value == scroll.maxValue) presented()
     LaunchedEffect(output) {
@@ -919,7 +919,7 @@ private fun TerminalView(output: String, ansi: Boolean, presented: @Composable (
         shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
     ) {
-        Box(Modifier.verticalScroll(scroll).padding(16.dp)) { TerminalText(output.ifEmpty { "…" }, ansi = ansi) }
+        Box(Modifier.verticalScroll(scroll).padding(16.dp)) { TerminalText(output.ifEmpty { "…" }, ansi = ansi, claude = claude) }
     }
 }
 
