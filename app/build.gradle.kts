@@ -88,6 +88,8 @@ dependencies {
     implementation(libs.markdown.m3)
     // Speech recognition runtime; fetch with scripts/fetch-sherpa.sh (not committed, ~50 MB).
     implementation(files("libs/sherpa-onnx-1.13.8.aar"))
+    // Unpacks the speech model, a .tar.bz2; Android has no bzip2 of its own.
+    implementation(libs.commons.compress)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)

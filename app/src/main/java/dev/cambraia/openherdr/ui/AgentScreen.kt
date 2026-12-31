@@ -83,6 +83,8 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -151,6 +153,8 @@ import dev.cambraia.openherdr.transcript.TranscriptFormat
 import dev.cambraia.openherdr.transcript.TranscriptLocator
 import dev.cambraia.openherdr.voice.Dictation
 import dev.cambraia.openherdr.voice.DictationState
+import dev.cambraia.openherdr.voice.ModelSetup
+import dev.cambraia.openherdr.voice.ModelState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -208,6 +212,7 @@ fun AgentScreen(
     onSeen: suspend (Long) -> Unit,
     upload: suspend (String, ByteArray) -> String,
     dictation: Dictation,
+    modelSetup: ModelSetup,
     drafts: Drafts,
     draftKey: String,
     shortcuts: List<Shortcut>,
@@ -251,6 +256,7 @@ fun AgentScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
     val voice by dictation.state.collectAsStateWithLifecycle()
+    val model by modelSetup.state.collectAsStateWithLifecycle()
 
     suspend fun reload(presentationRead: Boolean = false) {
         if (!online || backend == BackendKind.Core && !presentationRead) return
@@ -335,7 +341,20 @@ fun AgentScreen(
 
     fun onMic() {
         when (voice) {
-            DictationState.Unavailable -> scope.launch { snackbar.showSnackbar("Speech model not installed. See Settings → Voice.") }
+            DictationState.Unavailable -> scope.launch {
+                when (val setup = model) {
+                    is ModelState.Missing -> {
+                        val answer = snackbar.showSnackbar(
+                            "Dictation needs a speech model, downloaded once.",
+                            actionLabel = "Download ${ModelSetup.totalMegabytes} MB",
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (answer == SnackbarResult.ActionPerformed) modelSetup.download()
+                    }
+                    is ModelState.Installed -> dictation.refresh()
+                    else -> snackbar.showSnackbar(setup.progressText())
+                }
+            }
             DictationState.Idle -> {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -382,7 +401,7 @@ fun AgentScreen(
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), ::attach)
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.GetContent(), ::attach)
 
-    LaunchedEffect(Unit) { dictation.refresh() }
+    LaunchedEffect(model) { dictation.refresh() }
     @Composable fun Acknowledge(loaded: LoadedTurn?) {
         LaunchedEffect(paneId, loaded, turn, online) {
             if (!online || loaded == null) return@LaunchedEffect

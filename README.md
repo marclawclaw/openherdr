@@ -45,7 +45,7 @@ talks to herdr's own socket through SSH.
 - ✋ **Answer in one tap.** The waiting prompt is shown inline, next to `y`, `n`, `Enter` and number keys.
 - 🖥 **Terminal and Desktop together.** The herdr TUI and Herdr desktop (herdr-core) on the same machine
   appear in one merged list.
-- 🎙️ **On-device dictation.** NVIDIA Parakeet runs on the phone. Audio never leaves it.
+- 🎙️ **On-device dictation.** NVIDIA Parakeet runs on the phone, set up with one tap. Audio never leaves it.
 - 🔐 **No bridge, no cloud.** Your SSH key lives in the Android Keystore, the server's host key is pinned,
   and there are no accounts, telemetry or push services.
 
@@ -101,7 +101,7 @@ be installed at once, and each has its own device key, servers and settings.
   the PC keeps its focus. Closing always lists what will end first.
 - Attach photos, screenshots or files to a prompt. They are uploaded over SFTP to a private directory on the server.
 - **On-device dictation** with NVIDIA Parakeet TDT 0.6B v3 (25 European languages, Portuguese included) via
-  sherpa-onnx. A take survives the app being killed and is only deleted once its text was delivered.
+  sherpa-onnx. Settings > Voice gets the model with one tap: 490 MB from GitHub, once. A take survives the app being killed and is only deleted once its text was delivered.
 - Notifications when an agent blocks on you or finishes, generated on the phone from the live connection
 - Several servers (for example LAN and WireGuard addresses of the same machine) and named herdr sessions
 
@@ -188,8 +188,8 @@ scripts/fetch-sherpa.sh             # speech runtime AAR, checksum-verified
 ./gradlew :app:testDebugUnitTest    # unit tests
 ```
 
-Build release, not debug: debug builds stutter in Compose. The speech model is not bundled; see
-[AGENTS.md](AGENTS.md) for where to put it.
+Build release, not debug: debug builds stutter in Compose. The speech model is not bundled; the app downloads it
+from Settings > Voice.
 
 ## 🧪 Integration tests
 

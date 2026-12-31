@@ -9,6 +9,7 @@ import dev.cambraia.openherdr.data.Drafts
 import dev.cambraia.openherdr.data.ServerProfile
 import dev.cambraia.openherdr.ssh.SshSession
 import dev.cambraia.openherdr.voice.Dictation
+import dev.cambraia.openherdr.voice.ModelSetup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +22,7 @@ class OpenHerdrApp : Application() {
     val notifier by lazy { Notifier(this) }
     val drafts by lazy { Drafts(getSharedPreferences("drafts", MODE_PRIVATE)) }
     val createDefaults by lazy { dev.cambraia.openherdr.data.CreateDefaults(getSharedPreferences("create-destinations", MODE_PRIVATE)) }
+    val modelSetup by lazy { ModelSetup(this, scope) }
     val dictation by lazy { Dictation(this, scope).also { it.onText = drafts::append } }
 
     val connections by lazy {
@@ -38,7 +40,7 @@ class OpenHerdrApp : Application() {
         notifier.createChannels()
     }
 
-    /** The speech model holds ~700 MB; free it whenever the UI goes to the background. */
+    /** The speech model holds hundreds of MB; free it whenever the UI goes to the background. */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= TRIM_MEMORY_UI_HIDDEN) dictation.release()
