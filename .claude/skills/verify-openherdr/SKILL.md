@@ -92,7 +92,8 @@ affect. Do the user's actions with `tap`, `fill`, `type` and `key`. Use `drive h
 at the result, or to play the person at the computer, never in place of a tap.
 
 The agent in pane `claude` is [`stand-in-claude.py`](stand-in-claude.py). A prompt with the word "approve" makes it ask
-for permission, one with "choose" makes it ask a question, and it answers any other prompt after four seconds.
+for permission, one with "choose" makes it ask a question, one with "code" makes it reply with code blocks, and it
+answers any other prompt after four seconds.
 
 ## Evidence
 
