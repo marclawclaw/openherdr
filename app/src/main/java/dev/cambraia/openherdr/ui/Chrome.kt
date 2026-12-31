@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -97,10 +98,12 @@ fun ScreenHeader(
     }
 }
 
+val SectionLabelPadding = PaddingValues(start = 8.dp, top = 20.dp, bottom = 10.dp)
+
 /** Small uppercase-free section label. */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: String? = null) {
-    Row(modifier.padding(start = 8.dp, top = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: String? = null, padding: PaddingValues = SectionLabelPadding) {
+    Row(modifier.padding(padding), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.titleSmall, color = Graphite.text)
         trailing?.let { Text("  $it", style = MaterialTheme.typography.labelMedium, color = Graphite.faint) }
     }

@@ -3,6 +3,8 @@ package dev.cambraia.openherdr.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +29,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,24 +67,89 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+/** Every measure of the workspaces board that depends on its density. Heights are minimums, so large fonts still grow a row. */
+enum class BoardSize(
+    /** Between list items; the rail in [underWorkspace] spans it. */
+    val gap: Dp,
+    val shape: (Shapes) -> Shape,
+    val cardHeight: Dp,
+    val cardPadding: PaddingValues,
+    val mark: Dp,
+    val markGap: Dp,
+    val cardTitle: (Typography) -> TextStyle,
+    /** Whether a card with a detail line shows its directory under it as well. */
+    val cwdUnderDetail: Boolean,
+    val workspaceTop: Dp,
+    val workspacePadding: PaddingValues,
+    val workspaceTitle: (Typography) -> TextStyle,
+    val worktreeTitle: (Typography) -> TextStyle,
+    /** Unspecified leaves a header as tall as its menu button's 48dp touch target. */
+    val headerHeight: Dp,
+    val statStacked: Boolean,
+    val statPadding: PaddingValues,
+    val statCount: (Typography) -> TextStyle,
+    val labelPadding: PaddingValues,
+) {
+    Comfortable(
+        gap = 8.dp,
+        shape = Shapes::large,
+        cardHeight = 76.dp,
+        cardPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        mark = 48.dp,
+        markGap = 14.dp,
+        cardTitle = Typography::titleMedium,
+        cwdUnderDetail = true,
+        workspaceTop = 14.dp,
+        workspacePadding = PaddingValues(start = 4.dp, top = 2.dp, bottom = 2.dp),
+        workspaceTitle = Typography::titleLarge,
+        worktreeTitle = Typography::titleMedium,
+        headerHeight = Dp.Unspecified,
+        statStacked = true,
+        statPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        statCount = Typography::headlineLarge,
+        labelPadding = SectionLabelPadding,
+    ),
+    Compact(
+        gap = 4.dp,
+        shape = Shapes::medium,
+        cardHeight = 48.dp,
+        cardPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+        mark = 28.dp,
+        markGap = 10.dp,
+        cardTitle = Typography::titleSmall,
+        cwdUnderDetail = false,
+        workspaceTop = 4.dp,
+        workspacePadding = PaddingValues(start = 4.dp),
+        workspaceTitle = Typography::titleMedium,
+        worktreeTitle = Typography::titleSmall,
+        headerHeight = 40.dp,
+        statStacked = false,
+        statPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        statCount = Typography::titleMedium,
+        labelPadding = PaddingValues(start = 8.dp, top = 8.dp, bottom = 2.dp),
+    ),
+}
+
 /** Any pane as a card: agent avatar or terminal mark, what it is, and where it runs. */
 @Composable
-fun PaneCard(node: PaneNode, home: String?, modifier: Modifier = Modifier, offline: Boolean = false, onClick: () -> Unit) {
+fun PaneCard(node: PaneNode, home: String?, size: BoardSize, modifier: Modifier = Modifier, offline: Boolean = false, onClick: () -> Unit) {
     val blocked = node.agent?.status == AgentStatus.Blocked
     Panel(
         modifier.fillMaxWidth(),
         onClick = onClick,
+        shape = size.shape(MaterialTheme.shapes),
         color = if (blocked) MaterialTheme.colorScheme.errorContainer else Graphite.raised,
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            PaneMark(node)
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(node.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.heightIn(min = size.cardHeight).padding(size.cardPadding), verticalAlignment = Alignment.CenterVertically) {
+            PaneMark(node, size.mark)
+            Column(Modifier.weight(1f).padding(horizontal = size.markGap)) {
+                Text(node.title, style = size.cardTitle(MaterialTheme.typography), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 node.detail?.let {
                     Text(
                         it,
@@ -90,7 +160,7 @@ fun PaneCard(node: PaneNode, home: String?, modifier: Modifier = Modifier, offli
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                node.cwd?.let { CwdLine(Topology.tilde(it, home)) }
+                if (size.cwdUnderDetail || node.detail == null) node.cwd?.let { CwdLine(Topology.tilde(it, home)) }
             }
             if (offline) Text("Offline", style = MaterialTheme.typography.labelMedium, color = Graphite.muted)
             else node.agent?.let { StatusPill(it.status) }
@@ -113,7 +183,7 @@ fun CwdLine(path: String, modifier: Modifier = Modifier) {
 
 /** The agent's avatar, or a terminal mark that lights up while a command runs. */
 @Composable
-fun PaneMark(node: PaneNode, size: Dp = 48.dp) {
+fun PaneMark(node: PaneNode, size: Dp) {
     val agent = node.agent
     if (agent != null) {
         AgentAvatar(agent, size)
@@ -133,10 +203,10 @@ fun PaneMark(node: PaneNode, size: Dp = 48.dp) {
 data class MenuAction(val label: String, val danger: Boolean = false, val onClick: () -> Unit)
 
 @Composable
-fun Overflow(description: String, actions: List<MenuAction>) {
+fun Overflow(description: String, actions: List<MenuAction>, modifier: Modifier = Modifier) {
     if (actions.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, contentDescription = description, tint = Graphite.muted) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Graphite.high) {
             actions.forEach { action ->
@@ -155,19 +225,19 @@ fun Overflow(description: String, actions: List<MenuAction>) {
  * Without [onToggle] it does not fold.
  */
 @Composable
-fun WorkspaceHeader(node: WorkspaceNode, modifier: Modifier = Modifier, nested: Boolean = false, origin: String? = null, collapsed: Boolean, onToggle: (() -> Unit)?, actions: List<MenuAction>) {
+fun WorkspaceHeader(node: WorkspaceNode, size: BoardSize, modifier: Modifier = Modifier, nested: Boolean = false, origin: String? = null, collapsed: Boolean, onToggle: (() -> Unit)?, actions: List<MenuAction>) {
     val turn by animateFloatAsState(if (collapsed) 0f else 90f, label = "fold")
     Row(
-        modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(14.dp))
+        modifier.fillMaxWidth().padding(top = size.workspaceTop).clip(RoundedCornerShape(14.dp))
             .then(if (onToggle != null) Modifier.clickable(onClickLabel = if (collapsed) "Expand workspace" else "Collapse workspace", onClick = onToggle) else Modifier)
-            .padding(start = 4.dp, top = 2.dp, bottom = 2.dp),
+            .heightIn(min = size.headerHeight).padding(size.workspacePadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onToggle != null) Icon(Glyphs.Chevron, contentDescription = null, tint = Graphite.muted, modifier = Modifier.padding(end = 6.dp).size(20.dp).rotate(turn))
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 node.title,
-                style = if (nested) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                style = (if (nested) size.worktreeTitle else size.workspaceTitle)(MaterialTheme.typography),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -182,18 +252,18 @@ fun WorkspaceHeader(node: WorkspaceNode, modifier: Modifier = Modifier, nested: 
             )
             if (collapsed) node.status?.let { Dot(it.hue(), 8.dp, Modifier.padding(start = 10.dp)) }
         }
-        Overflow("Workspace ${node.title} actions", actions)
+        Overflow("Workspace ${node.title} actions", actions, Modifier.height(size.headerHeight))
     }
 }
 
 /** A tab sits one step in from its workspace: a smaller title, how many panes, its status when folded. Without [onToggle] it does not fold. */
 @Composable
-fun TabHeader(node: TabNode, modifier: Modifier = Modifier, collapsed: Boolean, onToggle: (() -> Unit)?, actions: List<MenuAction>) {
+fun TabHeader(node: TabNode, size: BoardSize, modifier: Modifier = Modifier, collapsed: Boolean, onToggle: (() -> Unit)?, actions: List<MenuAction>) {
     val turn by animateFloatAsState(if (collapsed) 0f else 90f, label = "fold")
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             .then(if (onToggle != null) Modifier.clickable(onClickLabel = if (collapsed) "Expand tab" else "Collapse tab", onClick = onToggle) else Modifier)
-            .padding(start = 2.dp),
+            .heightIn(min = size.headerHeight).padding(start = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onToggle != null) Icon(Glyphs.Chevron, contentDescription = null, tint = Graphite.faint, modifier = Modifier.padding(end = 6.dp).size(16.dp).rotate(turn))
@@ -210,18 +280,18 @@ fun TabHeader(node: TabNode, modifier: Modifier = Modifier, collapsed: Boolean, 
             // Folded, the header still says whether anything inside wants attention.
             if (collapsed) node.panes.mapNotNull { it.agent?.status }.minByOrNull { it.attentionRank }?.let { Dot(it.hue(), 6.dp, Modifier.padding(start = 10.dp)) }
         }
-        Overflow("Tab ${node.title} actions", actions)
+        Overflow("Tab ${node.title} actions", actions, Modifier.height(size.headerHeight))
     }
 }
 
 /**
  * Everything inside a workspace is set in from it and joined by a rail on the left, so a tab reads
  * as belonging to the workspace above rather than as its sibling. The rail reaches up across the
- * list's gap to meet the item before it.
+ * list's [gap] to meet the item before it.
  */
-fun Modifier.underWorkspace(): Modifier = padding(start = 18.dp).drawBehind {
+fun Modifier.underWorkspace(gap: Dp): Modifier = padding(start = 18.dp).drawBehind {
     val x = -8.dp.toPx()
-    drawLine(Graphite.outline, Offset(x, -8.dp.toPx()), Offset(x, size.height), strokeWidth = 1.dp.toPx())
+    drawLine(Graphite.outline, Offset(x, -gap.toPx()), Offset(x, size.height), strokeWidth = 1.dp.toPx())
 }
 
 fun plural(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"

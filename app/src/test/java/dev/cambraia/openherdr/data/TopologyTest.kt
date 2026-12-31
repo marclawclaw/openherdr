@@ -9,7 +9,9 @@ import dev.cambraia.openherdr.protocol.Worktree
 import dev.cambraia.openherdr.ui.describePanes
 import dev.cambraia.openherdr.ui.expandHome
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Shaped like the live session the feature was built against: agents in w1, a tunnel in w3. */
@@ -180,6 +182,31 @@ class TopologyTest {
         assertNull(matching(""))
         assertNull(matching("  \t"))
         assertEquals(emptySet<String>(), matching("nowhere"))
+    }
+
+    /** A main checkout with a worktree beside a plain workspace, each with one tab. */
+    private val foldable = Topology.build(Snapshot(
+        workspaces = listOf(checkout(1, "apollo", "apollo"), checkout(2, "fix", "apollo", linked = true), checkout(3, "plain")),
+        panes = listOf(pane("w1:p1", "w1:t1"), pane("w2:p1", "w2:t1"), pane("w3:p1", "w3:t1")),
+    ))
+
+    @Test
+    fun `fold all folds workspaces and worktrees and leaves tab folds and other servers alone`() {
+        assertEquals(setOf("w1", "w2", "w3"), Topology.foldAll(foldable, emptyList()))
+        assertEquals(setOf("w1", "w2", "w3", "w1:t1", "other"), Topology.foldAll(foldable, listOf("w1:t1", "other", "w3")))
+    }
+
+    @Test
+    fun `everything is folded only once each workspace and worktree is`() {
+        assertFalse(Topology.allFolded(foldable, emptyList()))
+        assertFalse("worktree open", Topology.allFolded(foldable, listOf("w1", "w3", "w1:t1", "w2:t1", "w3:t1")))
+        assertTrue("tabs do not count", Topology.allFolded(foldable, listOf("w1", "w2", "w3", "other")))
+    }
+
+    @Test
+    fun `unfold all opens workspaces, worktrees and tabs of this server only`() {
+        val folded = listOf("w1", "w2", "w3", "w1:t1", "w2:t1", "other", "other:t1")
+        assertEquals(setOf("other", "other:t1"), Topology.unfoldAll(foldable, folded))
     }
 
     @Test

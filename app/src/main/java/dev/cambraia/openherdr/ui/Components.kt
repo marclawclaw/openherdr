@@ -124,7 +124,7 @@ fun AgentAvatar(agent: Agent, size: Dp = 48.dp) {
                 .rotate(if (agent.status == AgentStatus.Working) angle else 0f)
                 .background(container, shape),
         )
-        Text(agent.mark(), color = style.content, fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = (size.value * 0.3f).sp)
+        Text(agent.mark(), color = style.content, fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = (size.value * 0.3f).coerceAtLeast(10f).sp)
     }
 }
 

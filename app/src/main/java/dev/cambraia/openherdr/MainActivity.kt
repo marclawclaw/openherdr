@@ -151,6 +151,8 @@ private fun ScreenContent(
                     collapsed = nav.collapsed,
                     filter = nav.filter,
                     onFilter = { nav.filter = it },
+                    compact = store.compact,
+                    onCompact = app.store::setCompact,
                 )
                 Tab.Servers -> ServersTab(
                     profiles = store.profiles,
