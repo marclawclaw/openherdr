@@ -115,6 +115,15 @@ class CoreBackendTest {
             assertEquals(AgentAlert.Kind.NeedsInput, AgentAlerts.transitions(idle,agents(word,1,"1")).single().kind)
     }
 
+    @Test fun theReasonAnAgentIsBlockedIsKeptOnlyWhileItIsBlocked() {
+        fun waitingFor(state: String) = CoreTopology().join(listOf(buildJsonObject {
+            terminals.last().forEach { (k,v) -> put(k,v) }
+            putJsonObject("status") { put("app","claude-code"); put("kind","permission"); put("msg","apod broker: tag"); put("state",state) }
+        }), emptyMap()).agents.single().waitingFor
+        assertEquals("apod broker: tag", waitingFor("blocked"))
+        assertNull(waitingFor("working"))
+    }
+
     @Test fun sessionRequiresLabelsAndMachineLocalLayoutIdsDoNotCollide() {
         val fixture = terminals.last()
         fun project(kind: String, value: String) = CoreTopology().join(listOf(buildJsonObject {
