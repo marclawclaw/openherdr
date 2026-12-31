@@ -91,9 +91,12 @@ private fun Root(nav: NavViewModel) {
     val connection by app.connections.connection.collectAsStateWithLifecycle()
     val snapshot by app.connections.snapshot.collectAsStateWithLifecycle()
 
-    // Disconnected elsewhere (for example from the notification): leave the agent screen.
+    // Disconnected here or elsewhere (for example from the notification): drop the filter, leave the agent screen.
     LaunchedEffect(connection) {
-        if (connection == Connection.Idle && nav.current is Screen.Agent) nav.home(Tab.Agents)
+        if (connection == Connection.Idle) {
+            nav.filter = ""
+            if (nav.current is Screen.Agent) nav.home(Tab.Agents)
+        }
     }
 
     BackHandler(enabled = nav.stack.size > 1 || nav.tab != Tab.Agents) { nav.back() }
@@ -125,6 +128,7 @@ private fun ScreenContent(
         ) { tab ->
             val connect = { profile: ServerProfile ->
                 app.connect(profile)
+                nav.filter = ""
                 nav.tab = Tab.Agents
             }
             when (tab) {
@@ -145,6 +149,8 @@ private fun ScreenContent(
                     onDestinationUsed = { kind -> connection.activeProfile?.id?.let { app.createDefaults[it] = kind } },
                     listState = nav.treeScroll,
                     collapsed = nav.collapsed,
+                    filter = nav.filter,
+                    onFilter = { nav.filter = it },
                 )
                 Tab.Servers -> ServersTab(
                     profiles = store.profiles,

@@ -1,6 +1,7 @@
 package dev.cambraia.openherdr.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,35 +11,49 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.cambraia.openherdr.data.PaneNode
 import dev.cambraia.openherdr.data.TabNode
 import dev.cambraia.openherdr.data.Topology
 import dev.cambraia.openherdr.data.WorkspaceNode
@@ -98,6 +113,8 @@ fun AgentsTab(
     onDeviceKey: () -> Unit,
     onTrust: (Connection.NeedsTrust) -> Unit,
     onDisconnect: () -> Unit,
+    filter: String,
+    onFilter: (String) -> Unit,
     /** The destination last used for a new workspace on this server, when it has one. */
     rememberedDestination: () -> BackendKind? = { null },
     onDestinationUsed: (BackendKind) -> Unit = {},
@@ -136,7 +153,7 @@ fun AgentsTab(
         state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomInset),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().imePadding(),
     ) {
         item(key = "header") {
             ScreenHeader(
@@ -249,8 +266,23 @@ fun AgentsTab(
             }
             else -> {
                 val tree = Topology.build(snapshot)
-                if (snapshot.agents.isNotEmpty()) item(key = "summary") { Summary(snapshot.agents) }
-                val waiting = Topology.needsYou(tree)
+                val matches = Topology.matching(tree, filter, snapshot.home)
+                fun shown(panes: List<PaneNode>) = matches == null || panes.any { it.id in matches }
+                // Matches are never folded away, and the folds come back as they were once the filter is cleared.
+                fun folded(id: String) = matches == null && id in collapsed
+                fun toggle(id: String): (() -> Unit)? = if (matches != null) null else ({ if (!collapsed.remove(id)) collapsed.add(id) })
+                // Each new filter shows its results from the top, so the field stays in view after scrolling them.
+                val refilter = { text: String -> onFilter(text); listState.requestScrollToItem(0) }
+                item(key = "filter") { FilterField(filter, refilter) }
+                if (matches != null && matches.isEmpty()) item(key = "no-match") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("No sessions match “${filter.trim()}”", color = Graphite.muted, textAlign = TextAlign.Center)
+                        TextButton(onClick = { refilter("") }) { Text("Clear filter") }
+                    }
+                }
+                if (matches == null && snapshot.agents.isNotEmpty()) item(key = "summary") { Summary(snapshot.agents) }
+                // While filtering, a waiting agent shows once, in its place in the tree.
+                val waiting = if (matches == null) Topology.needsYou(tree) else emptyList()
                 if (waiting.isNotEmpty()) {
                     item(key = "needs") { SectionLabel("Needs you", trailing = "${waiting.size}", modifier = Modifier.animateItem()) }
                     items(waiting, key = { "needs-${it.id}" }) { node ->
@@ -267,8 +299,8 @@ fun AgentsTab(
                             ws,
                             Modifier.animateItem().then(rail),
                             nested = nested,
-                            collapsed = ws.workspace.id in collapsed,
-                            onToggle = { if (!collapsed.remove(ws.workspace.id)) collapsed.add(ws.workspace.id) },
+                            collapsed = folded(ws.workspace.id),
+                            onToggle = toggle(ws.workspace.id),
                             origin = listOfNotNull(kind.title.takeIf { mixed }, "Offline".takeIf { !online }).joinToString(" · ").ifEmpty { null },
                             actions = if (!online) emptyList() else listOfNotNull(
                                 MenuAction("New tab") { dialog = TreeDialog.NewTab(ws, snapshot.tuiConnection) }.takeIf { kind.managesLayout || ws.workspace.id in snapshot.spaceTargets },
@@ -277,14 +309,14 @@ fun AgentsTab(
                             ),
                         )
                     }
-                    if (ws.workspace.id in collapsed) return
-                    ws.tabs.forEach { tab ->
+                    if (folded(ws.workspace.id)) return
+                    ws.tabs.filter { shown(it.panes) }.forEach { tab ->
                         item(key = "tab-${tab.tab.id}") {
                             TabHeader(
                                 tab,
                                 Modifier.animateItem().then(rail).underWorkspace(),
-                                collapsed = tab.tab.id in collapsed,
-                                onToggle = { if (!collapsed.remove(tab.tab.id)) collapsed.add(tab.tab.id) },
+                                collapsed = folded(tab.tab.id),
+                                onToggle = toggle(tab.tab.id),
                                 actions = if (!online) emptyList() else if (!kind.managesLayout) listOfNotNull(
                                     MenuAction("New shell") { dialog = TreeDialog.NewShell(tab) }.takeIf { tab.tab.id in snapshot.shellTargets },
                                 ) else listOfNotNull(
@@ -296,13 +328,13 @@ fun AgentsTab(
                                 ),
                             )
                         }
-                        if (tab.tab.id !in collapsed) items(tab.panes, key = { it.id }) { node ->
+                        if (!folded(tab.tab.id)) items(tab.panes.filter { shown(listOf(it)) }, key = { it.id }) { node ->
                             PaneCard(node, snapshot.home, Modifier.animateItem().then(rail).underWorkspace(), offline = !online) { onOpenPane(node.id) }
                         }
                     }
-                    ws.worktrees.forEach { workspace(it, nested = true) }
+                    ws.worktrees.filter { shown(it.panes) }.forEach { workspace(it, nested = true) }
                 }
-                tree.forEach { workspace(it, nested = false) }
+                tree.filter { shown(it.panesWithWorktrees) }.forEach { workspace(it, nested = false) }
             }
         }
     }
@@ -369,6 +401,29 @@ fun AgentsTab(
     if (connection is Connection.Refused) {
         HostKeyChangedDialog(connection.failure.hostId, connection.failure.expected, connection.failure.actual, onClose = onDisconnect)
     }
+}
+
+@Composable
+private fun FilterField(value: String, onValue: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    TextField(
+        value = value,
+        onValueChange = onValue,
+        placeholder = { Text("Filter sessions") },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = if (value.isEmpty()) null else ({ IconButton(onClick = { onValue("") }) { Icon(Icons.Default.Close, contentDescription = "Clear filter") } }),
+        singleLine = true,
+        shape = MaterialTheme.shapes.large,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Graphite.raised,
+            unfocusedContainerColor = Graphite.raised,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        modifier = Modifier.fillMaxWidth().border(1.dp, Graphite.hairline, MaterialTheme.shapes.large),
+    )
 }
 
 @Composable

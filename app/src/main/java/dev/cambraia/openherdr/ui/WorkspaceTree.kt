@@ -152,17 +152,18 @@ fun Overflow(description: String, actions: List<MenuAction>) {
 /**
  * A workspace is the parent: the larger title, with its tabs hanging from a rail underneath.
  * A [nested] one is a git worktree inside its main checkout's workspace, titled one step smaller.
+ * Without [onToggle] it does not fold.
  */
 @Composable
-fun WorkspaceHeader(node: WorkspaceNode, modifier: Modifier = Modifier, nested: Boolean = false, origin: String? = null, collapsed: Boolean, onToggle: () -> Unit, actions: List<MenuAction>) {
+fun WorkspaceHeader(node: WorkspaceNode, modifier: Modifier = Modifier, nested: Boolean = false, origin: String? = null, collapsed: Boolean, onToggle: (() -> Unit)?, actions: List<MenuAction>) {
     val turn by animateFloatAsState(if (collapsed) 0f else 90f, label = "fold")
     Row(
         modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(14.dp))
-            .clickable(onClickLabel = if (collapsed) "Expand workspace" else "Collapse workspace", onClick = onToggle)
+            .then(if (onToggle != null) Modifier.clickable(onClickLabel = if (collapsed) "Expand workspace" else "Collapse workspace", onClick = onToggle) else Modifier)
             .padding(start = 4.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Glyphs.Chevron, contentDescription = null, tint = Graphite.muted, modifier = Modifier.padding(end = 6.dp).size(20.dp).rotate(turn))
+        if (onToggle != null) Icon(Glyphs.Chevron, contentDescription = null, tint = Graphite.muted, modifier = Modifier.padding(end = 6.dp).size(20.dp).rotate(turn))
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 node.title,
@@ -185,17 +186,17 @@ fun WorkspaceHeader(node: WorkspaceNode, modifier: Modifier = Modifier, nested: 
     }
 }
 
-/** A tab sits one step in from its workspace: a smaller title, how many panes, its status when folded. */
+/** A tab sits one step in from its workspace: a smaller title, how many panes, its status when folded. Without [onToggle] it does not fold. */
 @Composable
-fun TabHeader(node: TabNode, modifier: Modifier = Modifier, collapsed: Boolean, onToggle: () -> Unit, actions: List<MenuAction>) {
+fun TabHeader(node: TabNode, modifier: Modifier = Modifier, collapsed: Boolean, onToggle: (() -> Unit)?, actions: List<MenuAction>) {
     val turn by animateFloatAsState(if (collapsed) 0f else 90f, label = "fold")
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .clickable(onClickLabel = if (collapsed) "Expand tab" else "Collapse tab", onClick = onToggle)
+            .then(if (onToggle != null) Modifier.clickable(onClickLabel = if (collapsed) "Expand tab" else "Collapse tab", onClick = onToggle) else Modifier)
             .padding(start = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Glyphs.Chevron, contentDescription = null, tint = Graphite.faint, modifier = Modifier.padding(end = 6.dp).size(16.dp).rotate(turn))
+        if (onToggle != null) Icon(Glyphs.Chevron, contentDescription = null, tint = Graphite.faint, modifier = Modifier.padding(end = 6.dp).size(16.dp).rotate(turn))
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 node.title,
