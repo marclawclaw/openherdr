@@ -257,14 +257,16 @@ fun AgentsTab(
                         PaneCard(node, snapshot.home, Modifier.animateItem(), offline = !online(BackendId.parse(node.id, "pane").first)) { onOpenPane(node.id) }
                     }
                 }
-                tree.forEach { ws ->
+                fun workspace(ws: WorkspaceNode, nested: Boolean) {
+                    val rail = if (nested) Modifier.underWorkspace() else Modifier
                     val backend = BackendId.parse(ws.workspace.id, "space").first
                     val kind = backend.kind
                     val online = online(backend)
                     item(key = "ws-${ws.workspace.id}") {
                         WorkspaceHeader(
                             ws,
-                            Modifier.animateItem(),
+                            Modifier.animateItem().then(rail),
+                            nested = nested,
                             collapsed = ws.workspace.id in collapsed,
                             onToggle = { if (!collapsed.remove(ws.workspace.id)) collapsed.add(ws.workspace.id) },
                             origin = listOfNotNull(kind.title.takeIf { mixed }, "Offline".takeIf { !online }).joinToString(" · ").ifEmpty { null },
@@ -275,11 +277,12 @@ fun AgentsTab(
                             ),
                         )
                     }
-                    if (ws.workspace.id !in collapsed) ws.tabs.forEach { tab ->
+                    if (ws.workspace.id in collapsed) return
+                    ws.tabs.forEach { tab ->
                         item(key = "tab-${tab.tab.id}") {
                             TabHeader(
                                 tab,
-                                Modifier.animateItem().underWorkspace(),
+                                Modifier.animateItem().then(rail).underWorkspace(),
                                 collapsed = tab.tab.id in collapsed,
                                 onToggle = { if (!collapsed.remove(tab.tab.id)) collapsed.add(tab.tab.id) },
                                 actions = if (!online) emptyList() else if (!kind.managesLayout) listOfNotNull(
@@ -294,10 +297,12 @@ fun AgentsTab(
                             )
                         }
                         if (tab.tab.id !in collapsed) items(tab.panes, key = { it.id }) { node ->
-                            PaneCard(node, snapshot.home, Modifier.animateItem().underWorkspace(), offline = !online) { onOpenPane(node.id) }
+                            PaneCard(node, snapshot.home, Modifier.animateItem().then(rail).underWorkspace(), offline = !online) { onOpenPane(node.id) }
                         }
                     }
+                    ws.worktrees.forEach { workspace(it, nested = true) }
                 }
+                tree.forEach { workspace(it, nested = false) }
             }
         }
     }

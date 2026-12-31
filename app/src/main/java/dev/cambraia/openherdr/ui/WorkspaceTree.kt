@@ -149,9 +149,12 @@ fun Overflow(description: String, actions: List<MenuAction>) {
     }
 }
 
-/** A workspace is the parent: the larger title, with its tabs hanging from a rail underneath. */
+/**
+ * A workspace is the parent: the larger title, with its tabs hanging from a rail underneath.
+ * A [nested] one is a git worktree inside its main checkout's workspace, titled one step smaller.
+ */
 @Composable
-fun WorkspaceHeader(node: WorkspaceNode, modifier: Modifier = Modifier, origin: String? = null, collapsed: Boolean, onToggle: () -> Unit, actions: List<MenuAction>) {
+fun WorkspaceHeader(node: WorkspaceNode, modifier: Modifier = Modifier, nested: Boolean = false, origin: String? = null, collapsed: Boolean, onToggle: () -> Unit, actions: List<MenuAction>) {
     val turn by animateFloatAsState(if (collapsed) 0f else 90f, label = "fold")
     Row(
         modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(14.dp))
@@ -163,13 +166,15 @@ fun WorkspaceHeader(node: WorkspaceNode, modifier: Modifier = Modifier, origin: 
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 node.title,
-                style = MaterialTheme.typography.titleLarge,
+                style = if (nested) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             Text(
-                listOfNotNull(origin, plural(node.tabs.size, "tab"), plural(node.panes.size, "pane")).joinToString(" · ", prefix = "  "),
+                // All three counts at once would cut the title short on a phone.
+                (if (collapsed && node.worktrees.isNotEmpty()) listOfNotNull(origin, plural(node.worktrees.size, "worktree"))
+                else listOfNotNull(origin, plural(node.tabs.size, "tab"), plural(node.panes.size, "pane"))).joinToString(" · ", prefix = "  "),
                 style = MaterialTheme.typography.labelMedium,
                 color = Graphite.faint,
                 maxLines = 1,

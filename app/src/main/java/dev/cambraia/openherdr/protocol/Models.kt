@@ -66,6 +66,17 @@ data class Workspace(
     val label: String = "",
     val focused: Boolean = false,
     @SerialName("agent_status") val status: AgentStatus = AgentStatus.Unknown,
+    val worktree: Worktree? = null,
+    /** Where the space is now: its first terminal's directory, else its own. Core spaces only. */
+    @Transient val folder: String? = null,
+)
+
+/** The git checkout a workspace is on. Checkouts of one repository share [repoKey]. */
+@Serializable
+data class Worktree(
+    @SerialName("repo_key") val repoKey: String,
+    /** False for the repository's main checkout. */
+    @SerialName("is_linked_worktree") val linked: Boolean,
 )
 
 /** A tab inside a workspace (`tab.list`). */

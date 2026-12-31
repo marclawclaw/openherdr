@@ -18,6 +18,9 @@ interface RemoteFiles {
     /** Entry names in [dir]; empty when it does not exist. */
     fun list(dir: String): List<String>
 
+    /** [path] made absolute with links and `..` resolved. */
+    fun realPath(path: String): String
+
     /** Stores [bytes] in a private temporary folder on the host and returns the file's path. */
     fun upload(name: String, bytes: ByteArray): String = throw UnsupportedOperationException("Uploads are not supported")
 }

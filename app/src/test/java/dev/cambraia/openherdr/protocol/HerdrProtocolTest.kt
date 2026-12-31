@@ -169,6 +169,25 @@ class TopologyProtocolTest {
     }
 
     @Test
+    fun `workspaces on a git checkout say which repository and whether it is a linked worktree`() {
+        val line = """{"id":"cli:workspace:list","result":{"type":"workspace_list","workspaces":[{"active_tab_id":"w2:t1","agent_status":"unknown","focused":false,"label":"plain","number":2,"pane_count":1,"tab_count":1,"workspace_id":"w2"},{"active_tab_id":"w3:t1","agent_status":"unknown","focused":false,"label":"apollo-fix","number":3,"pane_count":1,"tab_count":1,"workspace_id":"w3","worktree":{"checkout_path":"/tmp/h/src/apollo-fix","is_linked_worktree":true,"repo_key":"/tmp/h/src/apollo/.git","repo_name":"apollo","repo_root":"/tmp/h/src/apollo"}},{"active_tab_id":"w4:t1","agent_status":"unknown","focused":true,"label":"apollo","number":4,"pane_count":1,"tab_count":1,"workspace_id":"w4","worktree":{"checkout_path":"/tmp/h/src/apollo","is_linked_worktree":false,"repo_key":"/tmp/h/src/apollo/.git","repo_name":"apollo","repo_root":"/tmp/h/src/apollo"}}]}}"""
+        val worktrees = HerdrProtocol.workspaces(HerdrProtocol.decodeResult(line)).associate { it.label to it.worktree }
+        assertEquals(
+            mapOf(
+                "plain" to null,
+                "apollo-fix" to Worktree("/tmp/h/src/apollo/.git", linked = true),
+                "apollo" to Worktree("/tmp/h/src/apollo/.git", linked = false),
+            ),
+            worktrees,
+        )
+    }
+
+    @Test
+    fun `a workspace turning into a worktree is subscribed to`() {
+        assert("workspace.updated" in HerdrProtocol.LIFECYCLE_EVENTS)
+    }
+
+    @Test
     fun `tab renames are subscribed to`() {
         assert("tab.renamed" in HerdrProtocol.LIFECYCLE_EVENTS)
     }

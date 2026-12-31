@@ -33,7 +33,9 @@ internal fun Snapshot.qualified(id: BackendId): Snapshot {
     return copy(
         panes = panes.map { it.copy(id = pane(it.id), tabId = tab(it.tabId), workspaceId = workspace(it.workspaceId)) },
         tabs = tabs.map { it.copy(id = tab(it.id), workspaceId = workspace(it.workspaceId)) },
-        workspaces = workspaces.map { it.copy(id = workspace(it.id)) },
+        workspaces = workspaces.map { ws ->
+            ws.copy(id = workspace(ws.id), worktree = ws.worktree?.let { it.copy(repoKey = id.key("repo", it.repoKey)) })
+        },
         agents = agents.map { it.copy(paneId = pane(it.paneId), tabId = tab(it.tabId), workspaceId = workspace(it.workspaceId),
             terminalId = id.key("terminal", it.terminalId)) },
         commands = commands.mapKeys { pane(it.key) },

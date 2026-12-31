@@ -101,6 +101,8 @@ class SshSession private constructor(
             if (e.id == ChannelSftp.SSH_FX_NO_SUCH_FILE) emptyList() else throw e
         }
 
+        override fun realPath(path: String): String = sftp { it.realpath(path) }
+
         /**
          * Attachments go to `/tmp/openherdr-<user>`, which the system clears on its own. The
          * chmod fails unless this user owns the folder, so a folder planted by someone else on a
