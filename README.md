@@ -77,15 +77,14 @@ Copy this into [AppVerifier](https://github.com/soupslurpr/AppVerifier) to check
 certificate (SHA-256):
 
 ```
-dev.cambraia.openherdr
+io.github.marclaw.openherdr
 4F:D7:23:35:8A:CB:90:68:25:AD:58:B0:16:3C:96:9C:0A:8A:68:6C:DB:93:B6:28:E9:A6:74:55:B9:D8:93:77
 ```
 
 On a computer, `apksigner verify --print-certs openherdr-<version>.apk` prints the same hash in lowercase without colons.
 
-These builds are signed with this repository's own key. Android will not install them over a build signed with another
-key, such as one from [enzodevs/openherdr](https://github.com/enzodevs/openherdr): uninstall that one first. That
-deletes its device key, so you will have to authorize the new one on your servers.
+This is a separate app from the one published by [enzodevs/openherdr](https://github.com/enzodevs/openherdr): both can
+be installed at once, and each has its own device key, servers and settings.
 
 ## ✨ Features
 
