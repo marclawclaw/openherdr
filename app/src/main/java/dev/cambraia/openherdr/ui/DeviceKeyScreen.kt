@@ -60,7 +60,7 @@ fun DeviceKeyScreen(info: DeviceKeyInfo?, onRegenerate: () -> Unit, onBack: () -
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "Add this public key to ~/.ssh/authorized_keys on each server. The private key was generated inside this phone's secure hardware and cannot be copied out.",
+                "Add this whole line to ~/.ssh/authorized_keys on each server. It starts with options that turn off access the app does not use. The private key was generated inside this phone's secure hardware and cannot be copied out.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (info == null) {
@@ -70,7 +70,7 @@ fun DeviceKeyScreen(info: DeviceKeyInfo?, onRegenerate: () -> Unit, onBack: () -
             Fingerprint(info.authorizedKey)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
-                    onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("OpenHerdr public key", info.authorizedKey))) } },
+                    onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("OpenHerdr authorized_keys line", info.authorizedKey))) } },
                     modifier = Modifier.weight(1f),
                 ) { Text("Copy") }
                 FilledTonalButton(
