@@ -146,7 +146,7 @@ class SshHerdrIntegrationTest {
             org.junit.Assert.assertThrows(dev.cambraia.openherdr.ssh.SocketUnavailable::class.java) { missing.open().close() }
         }
         val restricted = newIdentity(false)
-        File(dir, "authorized_keys").appendText("no-port-forwarding " + restricted.authorizedKeyLine + "\n")
+        File(dir, "authorized_keys").appendText(restricted.authorizedKeyLine.replace(",port-forwarding", "") + "\n")
         SshSession.connect(target, restricted, store).use { session ->
             org.junit.Assert.assertThrows(dev.cambraia.openherdr.ssh.ForwardDenied::class.java) { session.open().close() }
         }

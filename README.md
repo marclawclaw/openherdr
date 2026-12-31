@@ -58,8 +58,9 @@ talks to herdr's own socket through SSH.
 1. **Install** it with [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/openherdr),
    which also keeps it updated, or take the APK from [Releases](https://github.com/marclawclaw/openherdr/releases).
    [Verify it](#verify-the-apk) before the first install. You can also [build it](#-build).
-2. **Share the device key.** In the app, open **Device key** and send the public key to yourself.
-3. **Authorize it** on the server in `~/.ssh/authorized_keys`, restricted to what the app needs:
+2. **Share the device key.** In the app, open **Device key** and send the line it shows to yourself.
+3. **Authorize it** by adding that whole line to `~/.ssh/authorized_keys` on the server. It starts with options
+   that turn off access the app does not use:
 
    ```
    restrict,port-forwarding ecdsa-sha2-nistp256 AAAA... openherdr@phone
@@ -150,8 +151,9 @@ The wire mapping, discovery order and captured socket exchanges are in
 ## 🛠 Setup
 
 1. On the server: `sshd` with public key login (stream local forwarding is on by default in OpenSSH) and herdr running.
-2. In the app: open **Device key** (lock icon) and share the public key.
-3. On the server, add it to `~/.ssh/authorized_keys`. It only needs socket forwarding, so you can restrict it:
+2. In the app: open **Device key** (lock icon) and share the line it shows.
+3. On the server, add the whole line to `~/.ssh/authorized_keys`. It starts with options that turn off access the app
+   does not use, such as agent forwarding. The key can still read files and run commands as your user:
 
    ```
    restrict,port-forwarding ecdsa-sha2-nistp256 AAAA... openherdr@phone

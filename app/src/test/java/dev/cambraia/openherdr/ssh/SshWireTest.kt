@@ -66,12 +66,13 @@ class SshWireTest {
     }
 
     @Test
-    fun `authorized key line round-trips the blob`() {
+    fun `authorized key line limits the key and round-trips the blob`() {
         val blob = SshWire.ecdsaPublicKeyBlob(p256().public as ECPublicKey)
         val parts = SshWire.authorizedKeyLine(blob, "openherdr@phone").split(" ")
-        assertEquals("ecdsa-sha2-nistp256", parts[0])
-        assertArrayEquals(blob, Base64.getDecoder().decode(parts[1]))
-        assertEquals("openherdr@phone", parts[2])
+        assertEquals("restrict,port-forwarding", parts[0])
+        assertEquals("ecdsa-sha2-nistp256", parts[1])
+        assertArrayEquals(blob, Base64.getDecoder().decode(parts[2]))
+        assertEquals("openherdr@phone", parts[3])
     }
 
     @Test
