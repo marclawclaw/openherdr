@@ -19,10 +19,11 @@ commit it. Without that file the release build is signed with the debug key. And
 signing keys, and reinstalling deletes the Keystore device key, so a phone running a debug-signed build keeps getting
 debug-signed builds: `OPENHERDR_KEYSTORE_PROPERTIES=/none ./gradlew :app:assembleRelease`.
 
-Pushing a `v<versionName>` tag runs `.github/workflows/release.yml`, which signs with the `RELEASE_KEYSTORE_BASE64` and
-`RELEASE_KEYSTORE_PASSWORD` secrets and publishes the APK that Obtainium installs. Bump `versionCode` and `versionName`
-first, and only tag when the user asks for a release. `scripts/check-apk-cert.sh` fails the release if the APK's
-certificate is not the one in the README. The key cannot be replaced: losing it ends updates for installed apps.
+To release, bump `versionCode` and `versionName` on `main`, then start the Release workflow there (Actions > Release >
+Run workflow), which creates the `v<versionName>` tag, or push that tag. `.github/workflows/release.yml` signs with
+the `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD` secrets and publishes the APK that Obtainium installs.
+Only release when the user asks for it. `scripts/check-apk-cert.sh` fails the release if the APK's certificate is not
+the one in the README. The key cannot be replaced: losing it ends updates for installed apps.
 `scripts/backup-release-key.sh` saves it in Bitwarden.
 
 ### Speech model (dictation)
