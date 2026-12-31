@@ -4,6 +4,9 @@ Herdr desktop does not say which Claude Code session runs in a terminal, so Open
 plain text. This Claude Code hook labels each Herdr desktop terminal with its session file
 (`openherdr.session.kind` and `openherdr.session.value`), and OpenHerdr then opens it as a chat.
 
+This is for Claude run directly in the terminal. For Claude in a container started by
+[apod](https://github.com/fryorcraken/apod), apod sets the labels itself, and this hook is not needed.
+
 On the computer that runs Herdr desktop:
 
 ```sh
