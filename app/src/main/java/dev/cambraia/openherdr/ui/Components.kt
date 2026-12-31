@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cambraia.openherdr.protocol.Agent
 import dev.cambraia.openherdr.protocol.AgentStatus
-import dev.cambraia.openherdr.protocol.Ansi
 import dev.cambraia.openherdr.protocol.AnsiText
 import dev.cambraia.openherdr.ssh.HostKeyPin
 import kotlinx.coroutines.delay
@@ -158,16 +157,7 @@ fun segmentShape(index: Int, count: Int): Shape {
     )
 }
 
-/** Terminal output with its ANSI colors, on a fixed dark terminal background. */
-@Composable
-fun TerminalText(raw: String, modifier: Modifier = Modifier, ansi: Boolean = true) {
-    val text = remember(raw, ansi) { if (ansi) Ansi.parse(raw).toAnnotated() else AnnotatedString(raw) }
-    SelectionContainer(modifier) {
-        Text(text, color = Terminal.foreground, fontFamily = Mono, fontSize = 12.sp, lineHeight = 17.sp)
-    }
-}
-
-private fun AnsiText.toAnnotated(): AnnotatedString = buildAnnotatedString {
+internal fun AnsiText.toAnnotated(): AnnotatedString = buildAnnotatedString {
     append(text)
     spans.forEach { span ->
         val s = span.style
