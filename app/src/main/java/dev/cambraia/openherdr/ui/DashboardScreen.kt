@@ -1,7 +1,9 @@
 package dev.cambraia.openherdr.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +18,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -37,8 +42,12 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -53,7 +62,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.cambraia.openherdr.data.FilterField
 import dev.cambraia.openherdr.data.PaneNode
+import dev.cambraia.openherdr.data.SessionFilter
 import dev.cambraia.openherdr.data.TabNode
 import dev.cambraia.openherdr.data.Topology
 import dev.cambraia.openherdr.data.WorkspaceNode
@@ -113,8 +124,8 @@ fun AgentsTab(
     onDeviceKey: () -> Unit,
     onTrust: (Connection.NeedsTrust) -> Unit,
     onDisconnect: () -> Unit,
-    filter: String,
-    onFilter: (String) -> Unit,
+    filter: SessionFilter,
+    onFilter: (SessionFilter) -> Unit,
     /** The destination last used for a new workspace on this server, when it has one. */
     rememberedDestination: () -> BackendKind? = { null },
     onDestinationUsed: (BackendKind) -> Unit = {},
@@ -272,15 +283,17 @@ fun AgentsTab(
                 fun folded(id: String) = matches == null && id in collapsed
                 fun toggle(id: String): (() -> Unit)? = if (matches != null) null else ({ if (!collapsed.remove(id)) collapsed.add(id) })
                 // Each new filter shows its results from the top, so the field stays in view after scrolling them.
-                val refilter = { text: String -> onFilter(text); listState.requestScrollToItem(0) }
-                item(key = "filter") { FilterField(filter, refilter) }
+                val refilter = { changed: SessionFilter -> onFilter(changed); listState.requestScrollToItem(0) }
+                item(key = "filter") { FilterBar(filter, refilter) }
+                if (snapshot.agents.isNotEmpty() || filter.statuses.isNotEmpty()) item(key = "summary") {
+                    Summary(snapshot.agents, filter.statuses) { refilter(filter.copy(statuses = it)) }
+                }
                 if (matches != null && matches.isEmpty()) item(key = "no-match") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("No sessions match “${filter.trim()}”", color = Graphite.muted, textAlign = TextAlign.Center)
-                        TextButton(onClick = { refilter("") }) { Text("Clear filter") }
+                        Text("No sessions match ${filter.describe()}", color = Graphite.muted, textAlign = TextAlign.Center)
+                        TextButton(onClick = { refilter(SessionFilter(field = filter.field)) }) { Text("Clear filter") }
                     }
                 }
-                if (matches == null && snapshot.agents.isNotEmpty()) item(key = "summary") { Summary(snapshot.agents) }
                 // While filtering, a waiting agent shows once, in its place in the tree.
                 val waiting = if (matches == null) Topology.needsYou(tree) else emptyList()
                 if (waiting.isNotEmpty()) {
@@ -404,7 +417,31 @@ fun AgentsTab(
 }
 
 @Composable
-private fun FilterField(value: String, onValue: (String) -> Unit) {
+private fun FilterBar(filter: SessionFilter, onFilter: (SessionFilter) -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.onFocusChanged { focused = it.hasFocus }) {
+        FilterText(filter.text) { onFilter(filter.copy(text = it)) }
+        AnimatedVisibility(focused || filter.text.isNotBlank() || filter.field != null) {
+            Row(
+                Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                (listOf(null) + FilterField.entries).forEach { field ->
+                    val selected = filter.field == field
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onFilter(filter.copy(field = if (selected) null else field)) },
+                        label = { Text(field?.label ?: "All") },
+                        modifier = Modifier.semantics { role = Role.RadioButton },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterText(value: String, onValue: (String) -> Unit) {
     val focus = LocalFocusManager.current
     TextField(
         value = value,
@@ -426,19 +463,35 @@ private fun FilterField(value: String, onValue: (String) -> Unit) {
     )
 }
 
+private val summaryStatuses = mapOf(AgentStatus.Blocked to "Need you", AgentStatus.Working to "Working", AgentStatus.Done to "Done")
+
+private fun SessionFilter.describe(): String = listOfNotNull(
+    text.trim().ifEmpty { null }?.let { term -> "“$term”" + field?.let { " in ${it.label}" }.orEmpty() },
+    summaryStatuses.filterKeys { it in statuses }.values.joinToString(" or ").ifEmpty { null },
+).joinToString(" and ")
+
 @Composable
-private fun Summary(agents: List<Agent>) {
+private fun Summary(agents: List<Agent>, selected: Set<AgentStatus>, onSelect: (Set<AgentStatus>) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat("Need you", agents.count { it.status == AgentStatus.Blocked }, AgentStatus.Blocked, Modifier.weight(1f))
-        Stat("Working", agents.count { it.status == AgentStatus.Working }, AgentStatus.Working, Modifier.weight(1f))
-        Stat("Done", agents.count { it.status == AgentStatus.Done }, AgentStatus.Done, Modifier.weight(1f))
+        summaryStatuses.forEach { (status, label) ->
+            Stat(label, agents.count { it.status == status }, status, status in selected, Modifier.weight(1f)) {
+                onSelect(if (status in selected) selected - status else selected + status)
+            }
+        }
     }
 }
 
 @Composable
-private fun Stat(label: String, count: Int, status: AgentStatus, modifier: Modifier) {
+private fun Stat(label: String, count: Int, status: AgentStatus, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val loud = status == AgentStatus.Blocked && count > 0
-    Panel(modifier, color = if (loud) MaterialTheme.colorScheme.errorContainer else Graphite.raised) {
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier.semantics { role = Role.Checkbox },
+        shape = MaterialTheme.shapes.large,
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, LitEdge),
+        color = if (loud) MaterialTheme.colorScheme.errorContainer else Graphite.raised,
+    ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text("$count", style = MaterialTheme.typography.headlineLarge, color = if (count > 0) status.hue() else Graphite.faint)
             Text(label, style = MaterialTheme.typography.labelMedium, color = Graphite.muted)

@@ -55,7 +55,7 @@ import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 
 /** A hairline that is brighter at the top, as if lit from above; the depth cue for every card. */
-private val LitEdge = Brush.verticalGradient(listOf(Color(0x1FFFFFFF), Color(0x05FFFFFF)))
+internal val LitEdge = Brush.verticalGradient(listOf(Color(0x1FFFFFFF), Color(0x05FFFFFF)))
 
 /** The app's card: one step above the page, a lit edge, generous corners. */
 @Composable

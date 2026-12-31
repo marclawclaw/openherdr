@@ -38,7 +38,8 @@ you can see the waiting agent, read what it did and answer it. Nothing extra run
 talks to herdr's own socket through SSH.
 
 - 🚦 **Live status, at a glance.** Every agent grouped by workspace and tab: needs you, working, done, idle.
-  Type a few letters to filter the list down to the session you want.
+  Type a few letters to filter the list down to the session you want, by everything it shows or by one field
+  such as its name. Tap Need you, Working or Done to see only those agents.
 - 💬 **Real chat view.** Claude Code, Codex and Pi conversations read from the agent's own session file,
   with Markdown and tool calls. The terminal is one tap away.
 - ✋ **Answer in one tap.** The waiting prompt is shown inline, next to `y`, `n`, `Enter` and number keys.

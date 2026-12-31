@@ -8,7 +8,8 @@ can open, create, rename and close these from the phone, and the computer keeps 
 - `board-live` follows changes made on the computer.
 - `board-needs-you` lists blocked agents first.
 - `board-fold` folds a workspace or a tab when its name is tapped.
-- `board-filter` shows only the sessions that match what the person types.
+- `board-filter` shows only the sessions that match what the person types, in every field or in the one they choose.
+- `board-status` shows only the agents that need the person, work or are done, by tapping those counts.
 - `board-worktree` puts a git worktree's workspace under its main checkout.
 - `workspace-create`, `tab-create`, `pane-create` start a shell or a command.
 - `workspace-rename`, `tab-rename`, `pane-rename` change a name.
@@ -38,6 +39,13 @@ Preconditions:
   `drive tap Close`. The row goes, and `drive herdr workspace list` no longer has it.
 - **Filter.** `drive tap "Filter sessions"`, `drive type shell`. The board keeps the plain shells and drops `claude`. `drive tap
   "Clear filter"` brings everything back.
+- **Filter one field.** The chips `All`, `Name`, `Workspace`, `Tab`, `Agent` and `Directory` appear below the filter while it
+  has focus, text or a chosen field. `drive tap "Filter sessions"`, `drive type demo`, `drive tap Name`. The text stays, and
+  the board shows only sessions with `demo` in their name, or `No sessions match “demo” in Name`. `drive tap Workspace` brings
+  the sessions of `demo` back. "Clear filter" keeps the field. Tapping the chosen chip again returns to `All`.
+- **Filter by status.** `drive tap Working`. Without a working agent the board says `No sessions match Working`. `drive herdr
+  pane send-text w1:p1 approve` and `drive herdr pane send-keys w1:p1 enter`, then `drive tap "Need you"`: `claude` appears,
+  the plain shells stay away. A second tap turns a status off. Several can be on, and they combine with the text.
 - **Worktree.** `drive sh "cd demo && git init -q . && git -c user.name=a -c user.email=a@example.com commit -q --allow-empty -m a"`,
   then `drive herdr worktree create --workspace w1 --branch fix-login --no-focus`. `fix-login` appears under `demo`, further in.
 - **Needs you.** `drive herdr pane send-text w1:p1 approve` and `drive herdr pane send-keys w1:p1 enter`. "Needs you" appears with
