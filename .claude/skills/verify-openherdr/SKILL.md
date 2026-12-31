@@ -54,7 +54,7 @@ After a rebuild, run `drive start` and `drive connect` again. The emulator stays
 
 ### Without KVM
 
-Without a writable `/dev/kvm`, as in most cloud containers, the first `drive start` takes about 10 minutes, a later one
+Without a writable `/dev/kvm`, as in most cloud containers, the first `drive start` takes 10 to 15 minutes, a later one
 about 90 seconds, and a tap 2 to 10 seconds. Run `drive start` in the background or with a long timeout. If it stops
 waiting, run it again. Slowness is not a bug in the app.
 

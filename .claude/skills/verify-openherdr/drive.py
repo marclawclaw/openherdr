@@ -313,7 +313,7 @@ class Emulator:
             # At the usual 60 frames a second, recording a moving screen takes all its time.
             speed = ["-accel", "off", "-gpu", "guest", "-vsync-rate", "10"]
             env["ANDROID_I_WANT_MY_TCG"] = "yes"
-            say("No KVM here, so the emulator is slow. The first boot takes about 10 minutes.")
+            say("No KVM here, so the emulator is slow. The first boot takes 10 to 15 minutes.")
         port = free_port(5580, 5680, step=2, width=2)
         self.run.save(serial=f"emulator-{port}", owns_emulator=True)
         spawn([sdk() / "emulator/emulator", "-avd", "verify", "-port", str(port), *speed, "-no-window", "-no-audio",
