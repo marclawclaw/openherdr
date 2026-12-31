@@ -2,6 +2,7 @@ package dev.cambraia.openherdr.protocol
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /** Effective agent status as reported by herdr (protocol 22). */
 @Serializable
@@ -39,6 +40,8 @@ data class Agent(
     @SerialName("foreground_cwd") val foregroundCwd: String? = null,
     @SerialName("state_change_seq") val stateChangeSeq: Long = 0,
     @SerialName("agent_session") val session: AgentSessionRef? = null,
+    /** What the program says it is waiting for, from its status report. Core terminals only. */
+    @Transient val waitingFor: String? = null,
 ) {
     val label: String
         get() = name ?: displayAgent ?: agent ?: paneId

@@ -129,6 +129,7 @@ import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
 import dev.cambraia.openherdr.data.PaneNode
 import dev.cambraia.openherdr.data.Topology
+import dev.cambraia.openherdr.protocol.Agent
 import dev.cambraia.openherdr.protocol.AgentStatus
 import dev.cambraia.openherdr.protocol.PaneRead
 import dev.cambraia.openherdr.data.BackendKind
@@ -157,9 +158,15 @@ private val QuickKeys = listOf(
 /**
  * The keys that answer a waiting prompt, the main one first. Claude Code's permission prompt ignores `y` and `n`:
  * Enter takes the selected option, which starts on Yes, and Esc denies.
+ *
+ * apod runs agents in containers and marks Claude's terminal as blocked while its own broker waits for an approval.
+ * No key there answers it, and Esc would only interrupt Claude, so there are none: `apod broker ui` answers it, which
+ * reports its own status from the terminal it runs in.
  */
-internal fun promptAnswers(format: TranscriptFormat?): List<Pair<String, List<String>>> = when (format) {
-    TranscriptFormat.Claude -> listOf("Enter" to listOf("enter"), "Deny" to listOf("esc"))
+internal fun promptAnswers(agent: Agent?): List<Pair<String, List<String>>> = when {
+    agent?.agent == "apod-broker" -> listOf("Allow once" to listOf("a"), "Deny" to listOf("d"))
+    agent?.waitingFor?.startsWith("apod broker: ") == true -> emptyList()
+    agent?.let(TranscriptLocator::format) == TranscriptFormat.Claude -> listOf("Enter" to listOf("enter"), "Deny" to listOf("esc"))
     else -> listOf("y" to listOf("y"), "n" to listOf("n"), "Enter" to listOf("enter"))
 }
 
@@ -464,10 +471,11 @@ fun AgentScreen(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
+                val answers = promptAnswers(agent)
                 PromptBanner(
                     online = online,
-                    answers = promptAnswers(agent?.let(TranscriptLocator::format)),
-                    excerpt = if (showChat) output.lines().filter { it.isNotBlank() }.takeLast(10).joinToString("\n") else null,
+                    answers = answers,
+                    excerpt = if (answers.isEmpty()) agent?.waitingFor else if (showChat) output.lines().filter { it.isNotBlank() }.takeLast(10).joinToString("\n") else null,
                     onKeys = { keys -> act { sendKeys(paneId, keys) } },
                 )
             }
@@ -934,7 +942,9 @@ private fun PromptBanner(online: Boolean, answers: List<Pair<String, List<String
                         .verticalScroll(rememberScrollState(), reverseScrolling = true).padding(10.dp),
                 ) { TerminalText(excerpt) }
             }
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (answers.isEmpty()) {
+                Text("Answer in the terminal running apod broker ui.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
+            } else Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 answers.forEachIndexed { index, (label, keys) ->
                     val send = { onKeys(keys) }
                     when (index) {

@@ -189,7 +189,8 @@ internal class CoreTopology {
             if (app != null) {
                 agents += Agent(address, place.space, place.tab, address, status, app, name = pane.label,
                     title = report?.string("title"), terminalTitle = title, cwd = pane.cwd, foregroundCwd = pane.foregroundCwd,
-                    stateChangeSeq = record.string("status_ms")?.toLongOrNull() ?: 0, session = session)
+                    stateChangeSeq = record.string("status_ms")?.toLongOrNull() ?: 0, session = session,
+                    waitingFor = report?.string("msg")?.takeIf { word == "blocked" && it.isNotBlank() })
                 if (word != null) turns[address] = turn
             } else {
                 commands[address] = if (shellPrompt || record.string("reason") != null) null
