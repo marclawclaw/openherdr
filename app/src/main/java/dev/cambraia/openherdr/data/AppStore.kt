@@ -56,10 +56,12 @@ data class ServerProfile(
 data class StoreState(
     val profiles: List<ServerProfile> = emptyList(),
     val pins: Map<String, HostKeyPin> = emptyMap(),
+    /** Whether the workspaces board uses its low rows. */
+    val compact: Boolean = false,
     val shortcuts: List<Shortcut> = Shortcut.Default,
 )
 
-/** Profiles, host key pins and the shortcut row, persisted atomically as one small JSON file. */
+/** Profiles, host key pins, the board's density and the shortcut row, persisted atomically as one small JSON file. */
 class AppStore(dir: File) : PinStore {
     private val file = AtomicFile(File(dir, "openherdr-state.json"))
     private val json = Json { ignoreUnknownKeys = true }
@@ -74,6 +76,8 @@ class AppStore(dir: File) : PinStore {
     }
 
     fun delete(id: String) = mutate { s -> s.copy(profiles = s.profiles.filterNot { it.id == id }) }
+
+    fun setCompact(compact: Boolean) = mutate { it.copy(compact = compact) }
 
     fun setShortcuts(row: List<Shortcut>) = mutate { s -> s.copy(shortcuts = row.distinct()) }
 

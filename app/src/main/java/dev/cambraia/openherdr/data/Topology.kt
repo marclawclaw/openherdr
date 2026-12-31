@@ -34,6 +34,7 @@ data class TabNode(val tab: TabInfo, val panes: List<PaneNode>) {
 /** [worktrees] are the linked git worktrees of the repository this workspace is the main checkout of. */
 data class WorkspaceNode(val workspace: Workspace, val tabs: List<TabNode>, val worktrees: List<WorkspaceNode> = emptyList()) {
     val title: String get() = workspace.label.ifBlank { "Workspace ${workspace.number}" }
+    val withWorktrees: List<WorkspaceNode> get() = listOf(this) + worktrees
     /** The workspace's own panes only: close plans are checked against them. */
     val panes: List<PaneNode> get() = tabs.flatMap { it.panes }
     val panesWithWorktrees: List<PaneNode> get() = panes + worktrees.flatMap { it.panes }
@@ -129,6 +130,18 @@ object Topology {
             }
         }
     }
+
+    private fun workspaceIds(tree: List<WorkspaceNode>) = tree.flatMap { it.withWorktrees }.map { it.workspace.id }.toSet()
+
+    /** Whether every workspace and worktree of [tree] is folded; tabs do not count. */
+    fun allFolded(tree: List<WorkspaceNode>, folded: Collection<String>): Boolean = folded.containsAll(workspaceIds(tree))
+
+    /** [folded] with every workspace and worktree of [tree] added. Tabs keep their folds, so opening one workspace shows its panes. */
+    fun foldAll(tree: List<WorkspaceNode>, folded: Collection<String>): Set<String> = folded.toSet() + workspaceIds(tree)
+
+    /** [folded] without anything of [tree], tabs included; ids from other servers stay. */
+    fun unfoldAll(tree: List<WorkspaceNode>, folded: Collection<String>): Set<String> =
+        folded.toSet() - workspaceIds(tree) - tree.flatMap { it.withWorktrees }.flatMap { it.tabs }.map { it.tab.id }.toSet()
 
     /** `/usr/bin/node server.js --port 3000` → `node server.js --port 3000`. */
     fun shortCommand(cmdline: String): String {

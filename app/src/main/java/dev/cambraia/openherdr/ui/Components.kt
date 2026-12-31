@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.cambraia.openherdr.data.Shortcut
 import dev.cambraia.openherdr.protocol.Agent
@@ -130,7 +131,7 @@ fun AgentAvatar(agent: Agent, size: Dp = 48.dp) {
                 .rotate(if (agent.status == AgentStatus.Working) angle else 0f)
                 .background(container, shape),
         )
-        Text(agent.mark(), color = style.content, fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = (size.value * 0.3f).sp)
+        Text(agent.mark(), color = style.content, fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = (size.value * 0.3f).coerceAtLeast(10f).sp, lineHeight = 1.em)
     }
 }
 

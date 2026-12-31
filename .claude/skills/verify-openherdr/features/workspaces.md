@@ -8,6 +8,8 @@ can open, create, rename and close these from the phone, and the computer keeps 
 - `board-live` follows changes made on the computer.
 - `board-needs-you` lists blocked agents first.
 - `board-fold` folds a workspace or a tab when its name is tapped.
+- `board-fold-all` folds every workspace and worktree at once, and unfolds them with their tabs.
+- `board-compact` lowers every card, name and count so that more fit, and stays that way after a restart.
 - `board-filter` shows only the sessions that match what the person types, in every field or in the one they choose.
 - `board-status` shows only the agents that need the person, work or are done, by tapping those counts.
 - `board-worktree` puts a git worktree's workspace under its main checkout.
@@ -18,6 +20,7 @@ can open, create, rename and close these from the phone, and the computer keeps 
 ## How to get to it (user POV)
 
 - The board is the **Workspaces** tab.
+- Compact list, collapse all: the two buttons beside the filter field.
 - New workspace: the plus button at the top.
 - New tab, rename, close: the three dots beside the workspace, "Workspace demo actions".
 - New pane, rename, close: the three dots beside the tab, "Tab Tab 1 actions".
@@ -39,6 +42,12 @@ Preconditions:
   `drive tap Close`. The row goes, and `drive herdr workspace list` no longer has it.
 - **Filter.** `drive tap "Filter sessions"`, `drive type shell`. The board keeps the plain shells and drops `claude`. `drive tap
   "Clear filter"` brings everything back.
+- **Compact.** `drive tap "Compact list"`. Each card is at most two lines, and still says its status in words. `drive tap
+  "Compact list"` brings the tall cards back. Close the app and open it again: the list is as it was left.
+- **Collapse all.** `drive tap "Collapse all"`. Below the counts and "Needs you" only the workspace names stay, and the button
+  now reads "Expand all". `drive tap desk` shows the sessions of `desk` at once, and the button reads "Collapse all" again.
+  After one more "Collapse all", `drive tap "Expand all"` opens everything, tabs included. The button is gone while a filter
+  is typed.
 - **Filter one field.** The chips `All`, `Name`, `Workspace`, `Tab`, `Agent` and `Directory` appear below the filter while it
   has focus, text or a chosen field. `drive tap "Filter sessions"`, `drive type demo`, `drive tap Name`. The text stays, and
   the board shows only sessions with `demo` in their name, or `No sessions match “demo” in Name`. `drive tap Workspace` brings

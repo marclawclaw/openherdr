@@ -30,6 +30,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +42,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -53,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.takeOrElse
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -126,6 +130,8 @@ fun AgentsTab(
     onDisconnect: () -> Unit,
     filter: SessionFilter,
     onFilter: (SessionFilter) -> Unit,
+    compact: Boolean,
+    onCompact: (Boolean) -> Unit,
     /** The destination last used for a new workspace on this server, when it has one. */
     rememberedDestination: () -> BackendKind? = { null },
     onDestinationUsed: (BackendKind) -> Unit = {},
@@ -134,6 +140,8 @@ fun AgentsTab(
 ) {
     val profile = connection.activeProfile
     val live = connection is Connection.Connected
+    // The server picker has no compact form.
+    val size = if (compact && profile != null) BoardSize.Compact else BoardSize.Comfortable
     // Actions need the backend now, not its cached rows from before a reconnect.
     fun online(backend: BackendId) = live && backend in snapshot.backends
     val destinations = if (live) snapshot.createDestinations(CreateObject.Workspace) else emptyList()
@@ -163,7 +171,7 @@ fun AgentsTab(
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomInset),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(size.gap),
         modifier = Modifier.fillMaxSize().imePadding(),
     ) {
         item(key = "header") {
@@ -284,9 +292,18 @@ fun AgentsTab(
                 fun toggle(id: String): (() -> Unit)? = if (matches != null) null else ({ if (!collapsed.remove(id)) collapsed.add(id) })
                 // Each new filter shows its results from the top, so the field stays in view after scrolling them.
                 val refilter = { changed: SessionFilter -> onFilter(changed); listState.requestScrollToItem(0) }
-                item(key = "filter") { FilterBar(filter, refilter) }
+                item(key = "filter") {
+                    FilterBar(filter, refilter) {
+                        CompactToggle(compact, onCompact)
+                        if (matches == null) FoldAllButton(Topology.allFolded(tree, collapsed)) { folded ->
+                            val folds = if (folded) Topology.unfoldAll(tree, collapsed) else Topology.foldAll(tree, collapsed)
+                            collapsed.clear()
+                            collapsed.addAll(folds)
+                        }
+                    }
+                }
                 if (snapshot.agents.isNotEmpty() || filter.statuses.isNotEmpty()) item(key = "summary") {
-                    Summary(snapshot.agents, filter.statuses) { refilter(filter.copy(statuses = it)) }
+                    Summary(snapshot.agents, size, filter.statuses) { refilter(filter.copy(statuses = it)) }
                 }
                 if (matches != null && matches.isEmpty()) item(key = "no-match") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -297,19 +314,20 @@ fun AgentsTab(
                 // While filtering, a waiting agent shows once, in its place in the tree.
                 val waiting = if (matches == null) Topology.needsYou(tree) else emptyList()
                 if (waiting.isNotEmpty()) {
-                    item(key = "needs") { SectionLabel("Needs you", trailing = "${waiting.size}", modifier = Modifier.animateItem()) }
+                    item(key = "needs") { SectionLabel("Needs you", trailing = "${waiting.size}", modifier = Modifier.animateItem(), padding = size.labelPadding) }
                     items(waiting, key = { "needs-${it.id}" }) { node ->
-                        PaneCard(node, snapshot.home, Modifier.animateItem(), offline = !online(BackendId.parse(node.id, "pane").first)) { onOpenPane(node.id) }
+                        PaneCard(node, snapshot.home, size, Modifier.animateItem(), offline = !online(BackendId.parse(node.id, "pane").first)) { onOpenPane(node.id) }
                     }
                 }
                 fun workspace(ws: WorkspaceNode, nested: Boolean) {
-                    val rail = if (nested) Modifier.underWorkspace() else Modifier
+                    val rail = if (nested) Modifier.underWorkspace(size.gap) else Modifier
                     val backend = BackendId.parse(ws.workspace.id, "space").first
                     val kind = backend.kind
                     val online = online(backend)
                     item(key = "ws-${ws.workspace.id}") {
                         WorkspaceHeader(
                             ws,
+                            size,
                             Modifier.animateItem().then(rail),
                             nested = nested,
                             collapsed = folded(ws.workspace.id),
@@ -327,7 +345,8 @@ fun AgentsTab(
                         item(key = "tab-${tab.tab.id}") {
                             TabHeader(
                                 tab,
-                                Modifier.animateItem().then(rail).underWorkspace(),
+                                size,
+                                Modifier.animateItem().then(rail).underWorkspace(size.gap),
                                 collapsed = folded(tab.tab.id),
                                 onToggle = toggle(tab.tab.id),
                                 actions = if (!online) emptyList() else if (!kind.managesLayout) listOfNotNull(
@@ -342,7 +361,7 @@ fun AgentsTab(
                             )
                         }
                         if (!folded(tab.tab.id)) items(tab.panes.filter { shown(listOf(it)) }, key = { it.id }) { node ->
-                            PaneCard(node, snapshot.home, Modifier.animateItem().then(rail).underWorkspace(), offline = !online) { onOpenPane(node.id) }
+                            PaneCard(node, snapshot.home, size, Modifier.animateItem().then(rail).underWorkspace(size.gap), offline = !online) { onOpenPane(node.id) }
                         }
                     }
                     ws.worktrees.filter { shown(it.panes) }.forEach { workspace(it, nested = true) }
@@ -417,10 +436,13 @@ fun AgentsTab(
 }
 
 @Composable
-private fun FilterBar(filter: SessionFilter, onFilter: (SessionFilter) -> Unit) {
+private fun FilterBar(filter: SessionFilter, onFilter: (SessionFilter) -> Unit, buttons: @Composable () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.onFocusChanged { focused = it.hasFocus }) {
-        FilterText(filter.text) { onFilter(filter.copy(text = it)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilterText(filter.text, { onFilter(filter.copy(text = it)) }, Modifier.weight(1f))
+            buttons()
+        }
         AnimatedVisibility(focused || filter.text.isNotBlank() || filter.field != null) {
             Row(
                 Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()).selectableGroup(),
@@ -441,7 +463,7 @@ private fun FilterBar(filter: SessionFilter, onFilter: (SessionFilter) -> Unit) 
 }
 
 @Composable
-private fun FilterText(value: String, onValue: (String) -> Unit) {
+private fun FilterText(value: String, onValue: (String) -> Unit, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
     TextField(
         value = value,
@@ -459,8 +481,32 @@ private fun FilterText(value: String, onValue: (String) -> Unit) {
         ),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        modifier = Modifier.fillMaxWidth().border(1.dp, Graphite.hairline, MaterialTheme.shapes.large),
+        modifier = modifier.border(1.dp, Graphite.hairline, MaterialTheme.shapes.large),
     )
+}
+
+@Composable
+private fun CompactToggle(compact: Boolean, onCompact: (Boolean) -> Unit) {
+    IconToggleButton(
+        checked = compact,
+        onCheckedChange = onCompact,
+        colors = IconButtonDefaults.iconToggleButtonColors(
+            contentColor = Graphite.muted,
+            checkedContainerColor = Graphite.highest,
+            checkedContentColor = Graphite.text,
+        ),
+    ) { Icon(Glyphs.DensitySmall, contentDescription = "Compact list") }
+}
+
+@Composable
+private fun FoldAllButton(allFolded: Boolean, onToggle: (allFolded: Boolean) -> Unit) {
+    IconButton(onClick = { onToggle(allFolded) }) {
+        Icon(
+            if (allFolded) Glyphs.UnfoldMore else Glyphs.UnfoldLess,
+            contentDescription = if (allFolded) "Expand all" else "Collapse all",
+            tint = Graphite.muted,
+        )
+    }
 }
 
 private val summaryStatuses = mapOf(AgentStatus.Blocked to "Need you", AgentStatus.Working to "Working", AgentStatus.Done to "Done")
@@ -471,31 +517,37 @@ private fun SessionFilter.describe(): String = listOfNotNull(
 ).joinToString(" with status ")
 
 @Composable
-private fun Summary(agents: List<Agent>, selected: Set<AgentStatus>, onSelect: (Set<AgentStatus>) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        summaryStatuses.forEach { (status, label) ->
-            Stat(label, agents.count { it.status == status }, status, status in selected, Modifier.weight(1f)) {
-                onSelect(if (status in selected) selected - status else selected + status)
+private fun Summary(agents: List<Agent>, size: BoardSize, selected: Set<AgentStatus>, onSelect: (Set<AgentStatus>) -> Unit) {
+    // Material keeps 48dp free for a control, which would bring back the space that the compact row saves.
+    val touch = size.headerHeight.takeOrElse { LocalMinimumInteractiveComponentSize.current }
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides touch) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            summaryStatuses.forEach { (status, label) ->
+                Stat(label, agents.count { it.status == status }, status, status in selected, size, Modifier.weight(1f)) {
+                    onSelect(if (status in selected) selected - status else selected + status)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Stat(label: String, count: Int, status: AgentStatus, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Stat(label: String, count: Int, status: AgentStatus, selected: Boolean, size: BoardSize, modifier: Modifier, onClick: () -> Unit) {
     val loud = status == AgentStatus.Blocked && count > 0
+    @Composable
+    fun Count() = Text("$count", style = size.statCount(MaterialTheme.typography), color = if (count > 0) status.hue() else Graphite.faint)
+    @Composable
+    fun Label() = Text(label, style = MaterialTheme.typography.labelMedium, color = Graphite.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Surface(
         selected = selected,
         onClick = onClick,
         modifier = modifier.semantics { role = Role.Checkbox },
-        shape = MaterialTheme.shapes.large,
+        shape = size.shape(MaterialTheme.shapes),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, LitEdge),
         color = if (loud) MaterialTheme.colorScheme.errorContainer else Graphite.raised,
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Text("$count", style = MaterialTheme.typography.headlineLarge, color = if (count > 0) status.hue() else Graphite.faint)
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Graphite.muted)
-        }
+        if (size.statStacked) Column(Modifier.padding(size.statPadding)) { Count(); Label() }
+        else Row(Modifier.padding(size.statPadding), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Count(); Label() }
     }
 }
 
