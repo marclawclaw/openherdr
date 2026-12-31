@@ -379,7 +379,7 @@ class ConnectionManager(
         for (open in withContext(io) { link.coreOpeners(profile.coreSocketPath) }) {
             try {
                 val client = CoreClient(open, io)
-                return CoreBackend(BackendId(profile.id, kind, client.hello()), client)
+                return CoreBackend(BackendId(profile.id, kind, client.hello()), client, link.files)
             } catch (e: SocketUnavailable) {
                 if (e.configured) throw e
                 continue
@@ -484,6 +484,7 @@ class ConnectionManager(
             }
         }
         launch { while (true) { delay(pollMillis); current.refresh.trySend(Unit) } }
+        (backend as? CoreBackend)?.checkouts?.let { launch { it.follow(io) { current.refresh.trySend(Unit) } } }
         var previous: List<Agent>? = null
         if (backend is TuiBackend) current.refresh.trySend(Unit) // core starts with its subscription ack
         for (signal in current.refresh) {

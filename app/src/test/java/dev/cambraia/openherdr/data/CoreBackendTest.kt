@@ -55,6 +55,13 @@ class CoreBackendTest {
         assertEquals("node", snapshot.shellTargets.getValue(tree.last().tabs.single().tab.id).machine)
     }
 
+    @Test fun spaceFolderIsWhereItsFirstTerminalIsElseItsOwn() {
+        val moved = JsonObject(terminals.first() + ("cwd" to JsonPrimitive("/srv/app-fix")))
+        fun folder(records: List<JsonObject>) = CoreTopology().join(records, mapOf(null to doc)).workspaces.first().folder
+        assertEquals("/srv/app-fix", folder(listOf(moved)))
+        assertEquals("/tmp/core-fixture/home", folder(emptyList()))
+    }
+
     @Test fun recoveryAliasLeavesShellCaptionAvailableToTheDesktop() {
         val request = "a93663fd-d6dc-42dd-8bd6-3c2a4486efad"
         val base = terminals.first() + ("labels" to buildJsonObject { put("openherdr.create", request) })

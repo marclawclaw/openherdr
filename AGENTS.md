@@ -62,6 +62,8 @@ herdr-app, xvfb-run and dbus-run-session in a private app home and virtual displ
   without an agent, `pane.process_info` (foreground command, null at the shell prompt). Plain terminals are first-class:
   they open in the same terminal view and accept commands (send_text + Enter, which is all `herdr pane run` does).
   A linked git worktree (`worktree` in `workspace.list`) nests in its main checkout's node; `panes` stays the node's own.
+  Herdr desktop stores no worktree information and asks git, so `Checkouts` reads `.git` and `commondir` over SFTP for
+  the server's own spaces, apart from the refresh; spaces on forwarded machines stay ungrouped.
   `TerminalBackend` adapts TUI and core to that shared snapshot. Each backend refreshes, subscribes
   and reconnects independently on one pinned SSH transport. IDs include profile, backend, instance and object type.
   `CoreTopology` joins live terminal addresses to machine-local `herdr-app` layout documents, keeps unmatched

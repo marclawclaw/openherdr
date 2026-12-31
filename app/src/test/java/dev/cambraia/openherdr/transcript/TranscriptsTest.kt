@@ -24,6 +24,8 @@ class FakeFiles(override val home: String = "/home/u") : RemoteFiles {
 
     override fun list(dir: String): List<String> =
         files.keys.filter { it.startsWith("$dir/") }.map { it.removePrefix("$dir/").substringBefore('/') }.distinct().sorted()
+
+    override fun realPath(path: String): String = path
 }
 
 class TranscriptsTest {

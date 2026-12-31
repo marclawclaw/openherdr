@@ -1,6 +1,7 @@
 package dev.cambraia.openherdr.data
 
 import dev.cambraia.openherdr.protocol.*
+import dev.cambraia.openherdr.transcript.RemoteFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -43,8 +44,16 @@ internal fun affectedTerminals(address: String, records: List<JsonObject>): Map<
     return affected
 }
 
-internal class CoreBackend(override val id: BackendId, val client: CoreClient) : TerminalBackend {
+/** SFTP reaches this server's own files only, so spaces on forwarded machines stay ungrouped. */
+internal fun Snapshot.onCheckouts(lookup: (Set<String>) -> Map<String, Worktree>): List<Workspace> {
+    fun local(ws: Workspace) = ws.folder?.takeIf { spaceTargets[ws.id]?.let { it.machine == null } == true }
+    val found = lookup(workspaces.mapNotNullTo(mutableSetOf(), ::local))
+    return workspaces.map { ws -> ws.copy(worktree = found[local(ws)]) }
+}
+
+internal class CoreBackend(override val id: BackendId, val client: CoreClient, files: RemoteFiles? = null) : TerminalBackend {
     private val topology = CoreTopology()
+    val checkouts = files?.let(::Checkouts)
     override suspend fun snapshot(): Snapshot {
         val list = client.list()
         val machines = list.objects("machines").filter { it.string("state") == "connected" }.mapNotNull { it.string("name") }
@@ -61,11 +70,13 @@ internal class CoreBackend(override val id: BackendId, val client: CoreClient) :
         }
         val snapshot = topology.join(list.objects("terminals"), docs, warnings)
         return snapshot.copy(
+            workspaces = checkouts?.let { snapshot.onCheckouts(it::of) } ?: snapshot.workspaces,
             coreCanCreateSpace = client.canStartShell && snapshot.coreCanCreateSpace,
             spaceTargets = if (client.canStartShell) snapshot.spaceTargets else emptyMap(),
             shellTargets = if (client.canStartShell) snapshot.shellTargets else emptyMap(),
         )
     }
+
     override fun events(agents: Set<String>) = client.events()
     override suspend fun read(address: String, lines: Int) = client.read(address, lines)
     override suspend fun submit(address: String, text: String) = client.submit(address, text)
@@ -111,7 +122,8 @@ internal class CoreTopology {
             val name = space.string("name")?.ifBlank { null }
                 ?: space.string("folder")?.substringAfterLast('/')?.ifBlank { null }
                 ?: spaceId
-            spaces += Workspace(key, offset + spaces.size + 1, listOfNotNull(machine, name).joinToString(" / "))
+            spaces += Workspace(key, offset + spaces.size + 1, listOfNotNull(machine, name).joinToString(" / "),
+                folder = space.string("folder"))
             for ((index, tab) in space["tabs"]?.jsonArray.orEmpty().map { it.jsonObject }.withIndex()) {
                 val tabId = requireNotNull(tab.string("id")) { "Missing tab ID" }
                 val tabKey = "$key/${escapeId(tabId)}"
@@ -202,7 +214,8 @@ internal class CoreTopology {
             spaces += Workspace("unplaced", spaces.size + 1, "Unplaced terminals")
             tabs += TabInfo("unplaced", "unplaced", 1, "Terminals")
         }
-        return Snapshot(agents, spaces, tabs, panes, commands, shellTargets = targets, spaceTargets = spaceTargets, coreCanCreateSpace = canCreateSpace, turns = turns, warnings = warnings)
+        val folders = panes.filter { it.cwd != null }.groupBy({ it.workspaceId }, { it.cwd })
+        return Snapshot(agents, spaces.map { it.copy(folder = folders[it.id]?.first() ?: it.folder) }, tabs, panes, commands, shellTargets = targets, spaceTargets = spaceTargets, coreCanCreateSpace = canCreateSpace, turns = turns, warnings = warnings)
     }
 
     private fun status(address: String, word: String?, turn: Long, seen: Long?): AgentStatus {
