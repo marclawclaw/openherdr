@@ -49,6 +49,7 @@ import dev.cambraia.openherdr.ui.OpenHerdrTheme
 import dev.cambraia.openherdr.ui.Screen
 import dev.cambraia.openherdr.ui.ServerEditorScreen
 import dev.cambraia.openherdr.ui.ServersTab
+import dev.cambraia.openherdr.ui.ShortcutsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -176,7 +177,10 @@ private fun ScreenContent(
                             )
                         }
                     }
-                    SettingsTab(info, bottomInset = TabBarClearance, onDeviceKey = { nav.push(Screen.DeviceKey) })
+                    SettingsTab(
+                        info, store.shortcuts, bottomInset = TabBarClearance,
+                        onDeviceKey = { nav.push(Screen.DeviceKey) }, onShortcuts = { nav.push(Screen.Shortcuts) },
+                    )
                 }
             }
         }
@@ -206,6 +210,8 @@ private fun ScreenContent(
             DeviceKeyScreen(info = info, onRegenerate = { info = null; generation++ }, onBack = { nav.pop() })
         }
 
+        Screen.Shortcuts -> ShortcutsScreen(store.shortcuts, onChange = app.store::setShortcuts, onBack = { nav.pop() })
+
         is Screen.Agent -> key(screen.paneId) {
             val (backend, raw) = BackendId.parse(screen.paneId, "pane")
             LaunchedEffect(screen.paneId) {
@@ -229,6 +235,7 @@ private fun ScreenContent(
                 dictation = app.dictation,
                 drafts = app.drafts,
                 draftKey = screen.paneId,
+                shortcuts = store.shortcuts,
                 online = connection is Connection.Connected && backend in snapshot.backends,
                 read = { app.connections.read(it) },
                 submit = { pane, text -> app.connections.submit(pane, text) },

@@ -137,6 +137,7 @@ import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
 import dev.cambraia.openherdr.data.PaneNode
+import dev.cambraia.openherdr.data.Shortcut
 import dev.cambraia.openherdr.data.Topology
 import dev.cambraia.openherdr.protocol.Agent
 import dev.cambraia.openherdr.protocol.AgentStatus
@@ -156,14 +157,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** Keys for answering agent prompts without the on-screen keyboard. */
-private val QuickKeys = listOf(
-    "Enter" to listOf("enter"), "y" to listOf("y"), "n" to listOf("n"),
-    "1" to listOf("1"), "2" to listOf("2"), "3" to listOf("3"),
-    "↑" to listOf("up"), "↓" to listOf("down"), "Tab" to listOf("tab"),
-    "⇧Tab" to listOf("shift+tab"), "Space" to listOf("space"), "Esc" to listOf("esc"),
-)
 
 /**
  * The keys that answer a waiting prompt, the main one first. Claude Code's permission prompt ignores `y` and `n`:
@@ -218,6 +211,7 @@ fun AgentScreen(
     dictation: Dictation,
     drafts: Drafts,
     draftKey: String,
+    shortcuts: List<Shortcut>,
     online: Boolean,
     read: suspend (String) -> PaneRead,
     submit: suspend (String, String) -> Unit,
@@ -524,11 +518,11 @@ fun AgentScreen(
                 online = online,
                 sending = sending,
                 attaching = attaching,
-                keysOpen = keysOpen || !showChat,
-                canToggleKeys = showChat,
+                shortcuts = shortcuts,
+                keysOpen = shortcuts.isNotEmpty() && (keysOpen || !showChat),
+                canToggleKeys = shortcuts.isNotEmpty() && showChat,
                 onToggleKeys = { keysOpen = !keysOpen },
-                onKeys = { keys -> act { sendKeys(paneId, keys) } },
-                onInterrupt = { confirmInterrupt = true },
+                onShortcut = { if (it.interrupts) confirmInterrupt = true else act { sendKeys(paneId, listOf(it.key)) } },
                 onMic = ::onMic,
                 onPause = dictation::pause,
                 onResume = dictation::resume,
@@ -1054,11 +1048,11 @@ private fun Composer(
     online: Boolean,
     sending: Boolean,
     attaching: Boolean,
+    shortcuts: List<Shortcut>,
     keysOpen: Boolean,
     canToggleKeys: Boolean,
     onToggleKeys: () -> Unit,
-    onKeys: (List<String>) -> Unit,
-    onInterrupt: () -> Unit,
+    onShortcut: (Shortcut) -> Unit,
     onMic: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -1078,8 +1072,7 @@ private fun Composer(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                QuickKeys.forEach { (label, keys) -> KeyButton(label, enabled = online) { onKeys(keys) } }
-                KeyButton("Ctrl+C", enabled = online, danger = true, onClick = onInterrupt)
+                shortcuts.forEach { KeyButton(it, enabled = online) { onShortcut(it) } }
             }
         }
         AnimatedVisibility(!online, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
@@ -1294,23 +1287,4 @@ private fun DiscardTakeDialog(seconds: Int, onDiscard: () -> Unit, onDismiss: ()
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Keep") } },
     )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun KeyButton(label: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
-    FilledTonalButton(
-        enabled = enabled,
-        onClick = onClick,
-        shapes = ButtonDefaults.shapes(),
-        colors = if (danger) {
-            ButtonDefaults.filledTonalButtonColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-            )
-        } else {
-            ButtonDefaults.filledTonalButtonColors(containerColor = Graphite.high, contentColor = Graphite.text)
-        },
-        contentPadding = ButtonDefaults.SmallContentPadding,
-    ) { Text(label) }
 }
