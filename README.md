@@ -127,8 +127,8 @@ over one SSH connection, and each reconnects on its own.
 **Current limits**
 
 - Desktop terminals open in the **terminal view, not chat**, as plain text without color: herdr-core does not report
-  the agent session that the chat needs. For Claude Code, a hook adds it. It needs `jq` on the
-  computer that runs Herdr desktop. Install it there with:
+  the agent session that the chat needs. For Claude Code, a hook adds it. With `jq` installed,
+  run this on the computer that runs Herdr desktop:
 
   ```sh
   curl -fsSL https://raw.githubusercontent.com/marclawclaw/openherdr/main/contrib/claude-hook/install.sh | sh
