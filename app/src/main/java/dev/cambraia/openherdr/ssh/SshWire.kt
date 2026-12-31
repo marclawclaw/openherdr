@@ -76,9 +76,12 @@ object SshWire {
         return r to s
     }
 
-    /** `ecdsa-sha2-nistp256 AAAA... comment`, ready for `authorized_keys`. */
+    /** The app needs SFTP and socket forwarding. This denies the key a terminal, agent and X11 forwarding, and `~/.ssh/rc`. */
+    const val KEY_OPTIONS = "restrict,port-forwarding"
+
+    /** `<options> ecdsa-sha2-nistp256 AAAA... comment`, ready for `authorized_keys`. */
     fun authorizedKeyLine(blob: ByteArray, comment: String): String =
-        "${readFirstString(blob)} ${Base64.getEncoder().encodeToString(blob)} $comment"
+        "$KEY_OPTIONS ${readFirstString(blob)} ${Base64.getEncoder().encodeToString(blob)} $comment"
 
     /** OpenSSH-style `SHA256:...` fingerprint of a public key blob. */
     fun fingerprint(blob: ByteArray): String =
