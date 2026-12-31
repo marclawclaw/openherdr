@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import dev.cambraia.openherdr.data.SessionFilter
 
 enum class Tab { Agents, Servers, Settings }
 
@@ -30,7 +31,7 @@ class NavViewModel : ViewModel() {
     val collapsed = mutableStateListOf<String>()
 
     /** What the home list is filtered by; kept while a pane is open, dropped with the connection. */
-    var filter by mutableStateOf("")
+    var filter by mutableStateOf(SessionFilter())
 
     val current: Screen
         get() = stack.last()

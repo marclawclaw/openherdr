@@ -40,6 +40,7 @@ import dev.cambraia.openherdr.ui.Tab
 import dev.cambraia.openherdr.ui.TabBarClearance
 import dev.cambraia.openherdr.data.DeviceKey
 import dev.cambraia.openherdr.data.ServerProfile
+import dev.cambraia.openherdr.data.SessionFilter
 import dev.cambraia.openherdr.protocol.AgentStatus
 import dev.cambraia.openherdr.voice.SpeechModel
 import dev.cambraia.openherdr.ui.DeviceKeyInfo
@@ -95,7 +96,7 @@ private fun Root(nav: NavViewModel) {
     // Disconnected here or elsewhere (for example from the notification): drop the filter, leave the agent screen.
     LaunchedEffect(connection) {
         if (connection == Connection.Idle) {
-            nav.filter = ""
+            nav.filter = SessionFilter()
             if (nav.current is Screen.Agent) nav.home(Tab.Agents)
         }
     }
@@ -129,7 +130,7 @@ private fun ScreenContent(
         ) { tab ->
             val connect = { profile: ServerProfile ->
                 app.connect(profile)
-                nav.filter = ""
+                nav.filter = SessionFilter()
                 nav.tab = Tab.Agents
             }
             when (tab) {

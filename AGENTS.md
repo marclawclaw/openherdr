@@ -118,8 +118,8 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
   lighter); every text color keeps WCAG AA (4.5:1) on the surfaces it sits on. Derive new steps in OKLCH, not by eye.
 - Home hierarchy: tabs are the prominent sections, the workspace is a quiet label above them; both fold. A linked
   worktree's workspace sits on its main checkout's rail and folds with it. New panes are `pane.split`
-  on the tab's last pane with `focus: false`. The filter (`Topology.matching`) only picks which panes show;
-  headers and their actions keep the full nodes, so Close lists all it ends.
+  on the tab's last pane with `focus: false`. The filter (`Topology.matching`) searches every `FilterField` or a chosen one,
+  keeps the statuses toggled in the summary, and only picks which panes show; headers and their actions keep the full nodes, so Close lists all it ends.
 - Session files hold whole messages, so the chat cannot stream: new replies wipe in (`Modifier.reveal`) and a
   "Working" row shows while the agent's status is working. Unbounded for headings, Geist for text, Geist Mono for code (bundled, OFL, `licenses/`).
 - Tests ship with the code. Run the mutation spot-checks for security-relevant logic (pinning, signatures).
