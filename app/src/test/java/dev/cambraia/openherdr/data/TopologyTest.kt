@@ -130,6 +130,58 @@ class TopologyTest {
         )
     }
 
+    private fun matching(filter: String, from: Snapshot = snapshot) = Topology.matching(Topology.build(from), filter, from.home)
+
+    @Test
+    fun `a filter finds panes by anything the list shows for them`() {
+        assertEquals("workspace", setOf("w3:p1", "w3:p2"), matching("redapro"))
+        assertEquals("tab", setOf("w3:p1", "w3:p2"), matching("tunnel"))
+        assertEquals("title", setOf("w3:p2"), matching("shell"))
+        assertEquals("agent title", setOf("w1:p1", "w1:p2"), matching("login"))
+        assertEquals("command", setOf("w3:p1"), matching("just"))
+        assertEquals("directory", setOf("w1:p1", "w1:p2", "w3:p1"), matching("~/app"))
+        assertEquals("directory as the list writes it", emptySet<String>(), matching("/home/user"))
+    }
+
+    @Test
+    fun `renamed panes are still found by their agent and command`() {
+        val named = snapshot.copy(
+            agents = snapshot.agents.map { if (it.paneId == "w1:p1") it.copy(name = "reviewer") else it },
+            panes = snapshot.panes.map { if (it.id == "w1:p1" || it.id == "w3:p1") it.copy(label = "renamed") else it },
+        )
+        assertEquals(setOf("w1:p1", "w3:p1"), matching("renamed", named))
+        assertEquals(setOf("w1:p1"), matching("reviewer", named))
+        assertEquals(setOf("w1:p1"), matching("claude", named))
+        assertEquals(setOf("w3:p1"), matching("qa-tunnel", named))
+    }
+
+    @Test
+    fun `a filter ignores case and needs every term, each anywhere`() {
+        assertEquals(setOf("w3:p1", "w3:p2"), matching("RedaPRO"))
+        assertEquals(setOf("w1:p1", "w1:p2"), matching("fix LOGIN"))
+        assertEquals(setOf("w3:p1"), matching("  just \t redapro "))
+        assertEquals(setOf("w1:p1"), matching("login claude"))
+        assertEquals(emptySet<String>(), matching("redapro claude"))
+    }
+
+    @Test
+    fun `one term does not run from one text into the next`() {
+        listOf("redaprotunnel", "tunneljust", "claudefix", "login~/app").forEach { assertEquals(it, emptySet<String>(), matching(it)) }
+    }
+
+    @Test
+    fun `a worktree is found by its own name and by its main checkout's`() {
+        assertEquals(setOf("w7:p1"), matching("newone", checkouts))
+        assertEquals(setOf("w4:p1", "w7:p1"), matching("apollo", checkouts))
+    }
+
+    @Test
+    fun `a blank filter filters nothing and an unknown one finds nothing`() {
+        assertNull(matching(""))
+        assertNull(matching("  \t"))
+        assertEquals(emptySet<String>(), matching("nowhere"))
+    }
+
     @Test
     fun `paths under home are shown with a tilde`() {
         assertEquals("~/app", Topology.tilde("/home/user/app", "/home/user"))

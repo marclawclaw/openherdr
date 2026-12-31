@@ -87,6 +87,28 @@ object Topology {
     fun find(tree: List<WorkspaceNode>, paneId: String): PaneNode? =
         tree.firstNotNullOfOrNull { ws -> ws.panesWithWorktrees.firstOrNull { it.id == paneId } }
 
+    /**
+     * Ids of the panes [filter] finds, or null when it is blank. Every term must occur in something the
+     * list shows for the pane, its tab, workspace and main checkout included. The tree is left whole
+     * because closing and creating act on all of a group, not on the part the filter shows.
+     */
+    fun matching(tree: List<WorkspaceNode>, filter: String, home: String?): Set<String>? {
+        val terms = filter.split(Regex("\\s+")).filter { it.isNotEmpty() }.ifEmpty { return null }
+        return buildSet {
+            fun search(ws: WorkspaceNode, above: String?): Unit = ws.tabs.forEach { tab -> tab.panes.forEach { node ->
+                // A pane's title and detail already show its command.
+                val shown = listOfNotNull(
+                    above, ws.title, tab.title, node.title, node.detail, node.agent?.label, node.agent?.agent, node.cwd?.let { tilde(it, home) },
+                )
+                if (terms.all { term -> shown.any { it.contains(term, ignoreCase = true) } }) add(node.id)
+            } }
+            tree.forEach { ws ->
+                search(ws, above = null)
+                ws.worktrees.forEach { search(it, above = ws.title) }
+            }
+        }
+    }
+
     /** `/usr/bin/node server.js --port 3000` → `node server.js --port 3000`. */
     fun shortCommand(cmdline: String): String {
         val parts = cmdline.trim().split(Regex("\\s+"))

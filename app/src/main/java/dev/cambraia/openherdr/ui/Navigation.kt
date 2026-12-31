@@ -28,6 +28,9 @@ class NavViewModel : ViewModel() {
     /** Ids of the workspaces and tabs folded down to their header on the home list. */
     val collapsed = mutableStateListOf<String>()
 
+    /** What the home list is filtered by; kept while a pane is open, dropped with the connection. */
+    var filter by mutableStateOf("")
+
     val current: Screen
         get() = stack.last()
 
