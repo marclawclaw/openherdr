@@ -29,7 +29,7 @@ import dev.cambraia.openherdr.protocol.Ansi
  */
 internal data class TerminalPage(val text: AnnotatedString, val rules: List<Int>, val prompts: List<IntRange>)
 
-private val RULE = Regex("""\s*[─━]{12,}(?:( .*\S) [─━]+)?\s*""")
+private val RULE = Regex("""\s*[─━╌]{12,}(?:( .*\S) [─━╌]+)?\s*""")
 
 internal fun terminalPage(source: AnnotatedString, claude: Boolean): TerminalPage {
     val rules = mutableListOf<Int>()
@@ -61,8 +61,8 @@ internal fun terminalPage(source: AnnotatedString, claude: Boolean): TerminalPag
     return TerminalPage(text, rules, prompts)
 }
 
-/** Android has no glyph for the ⏵ in Claude's mode line; Geist Mono has ▶. */
-private fun String.drawable() = replace('⏵', '▶')
+/** Claude's mode line: Android has no glyph for ⏵ and draws ⏸ as an orange emoji. Geist Mono has ▶ and ║. */
+private fun String.drawable() = replace('⏵', '▶').replace('⏸', '║')
 
 /** Terminal output with its ANSI colors, on a fixed dark terminal background. */
 @Composable
