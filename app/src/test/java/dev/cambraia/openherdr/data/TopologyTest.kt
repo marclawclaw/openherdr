@@ -244,6 +244,12 @@ class TopologyTest {
     }
 
     @Test
+    fun `a filter on done finds the agent that finished`() {
+        val finished = checkouts.copy(agents = checkouts.agents.map { if (it.paneId == "w4:p1") it.copy(status = AgentStatus.Done) else it })
+        assertEquals(setOf("w4:p1"), Topology.matching(Topology.build(finished), SessionFilter(statuses = setOf(AgentStatus.Done)), null))
+    }
+
+    @Test
     fun `a filter on statuses leaves out plain terminals`() {
         val done = Snapshot(panes = listOf(pane("w1:p1", "w1:t1").copy(status = AgentStatus.Done)))
         assertEquals(emptySet<String>(), Topology.matching(Topology.build(done), SessionFilter(statuses = setOf(AgentStatus.Done)), null))

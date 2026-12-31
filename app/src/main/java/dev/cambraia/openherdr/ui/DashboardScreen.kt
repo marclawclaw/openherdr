@@ -468,7 +468,7 @@ private val summaryStatuses = mapOf(AgentStatus.Blocked to "Need you", AgentStat
 private fun SessionFilter.describe(): String = listOfNotNull(
     text.trim().ifEmpty { null }?.let { term -> "“$term”" + field?.let { " in ${it.label}" }.orEmpty() },
     summaryStatuses.filterKeys { it in statuses }.values.joinToString(" or ").ifEmpty { null },
-).joinToString(" and ")
+).joinToString(" with status ")
 
 @Composable
 private fun Summary(agents: List<Agent>, selected: Set<AgentStatus>, onSelect: (Set<AgentStatus>) -> Unit) {
