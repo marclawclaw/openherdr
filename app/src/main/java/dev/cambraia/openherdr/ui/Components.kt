@@ -191,9 +191,9 @@ fun Fingerprint(text: String) {
     }
 }
 
-/** [text] in a box with a button that copies [copy], for what the user has to type or compare on another machine. */
+/** Copies [copy], and says so for a moment. */
 @Composable
-private fun CopyBox(text: String, copy: String, button: String) {
+internal fun CopyButton(copy: String, label: String, modifier: Modifier = Modifier) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var copies by remember { mutableIntStateOf(0) }
@@ -204,20 +204,26 @@ private fun CopyBox(text: String, copy: String, button: String) {
         delay(2_000)
         copied = false
     }
+    TextButton(
+        onClick = {
+            scope.launch {
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("OpenHerdr", copy)))
+                copies++
+            }
+        },
+        modifier = modifier,
+    ) { Text(if (copied) "Copied" else label) }
+}
+
+/** [text] in a box with a button that copies [copy], for what the user has to type or compare on another machine. */
+@Composable
+private fun CopyBox(text: String, copy: String, button: String) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth()) {
             SelectionContainer {
                 Text(text, fontFamily = Mono, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp))
             }
-            TextButton(
-                onClick = {
-                    scope.launch {
-                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("OpenHerdr", copy)))
-                        copies++
-                    }
-                },
-                modifier = Modifier.align(Alignment.End),
-            ) { Text(if (copied) "Copied" else button) }
+            CopyButton(copy, button, Modifier.align(Alignment.End))
         }
     }
 }
