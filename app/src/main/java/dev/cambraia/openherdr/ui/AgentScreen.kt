@@ -137,6 +137,7 @@ import dev.cambraia.openherdr.transcript.ChatFeed
 import dev.cambraia.openherdr.transcript.QuestionKeys
 import dev.cambraia.openherdr.transcript.ChatItem
 import dev.cambraia.openherdr.transcript.RemoteFiles
+import dev.cambraia.openherdr.transcript.TranscriptFormat
 import dev.cambraia.openherdr.transcript.TranscriptLocator
 import dev.cambraia.openherdr.voice.Dictation
 import dev.cambraia.openherdr.voice.DictationState
@@ -152,6 +153,15 @@ private val QuickKeys = listOf(
     "↑" to listOf("up"), "↓" to listOf("down"), "Tab" to listOf("tab"),
     "⇧Tab" to listOf("shift+tab"), "Space" to listOf("space"), "Esc" to listOf("esc"),
 )
+
+/**
+ * The keys that answer a waiting prompt, the main one first. Claude Code's permission prompt ignores `y` and `n`:
+ * Enter takes the selected option, which starts on Yes, and Esc denies.
+ */
+internal fun promptAnswers(format: TranscriptFormat?): List<Pair<String, List<String>>> = when (format) {
+    TranscriptFormat.Claude -> listOf("Enter" to listOf("enter"), "Deny" to listOf("esc"))
+    else -> listOf("y" to listOf("y"), "n" to listOf("n"), "Enter" to listOf("enter"))
+}
 
 internal sealed interface ChatState {
     data object Loading : ChatState
@@ -456,6 +466,7 @@ fun AgentScreen(
             ) {
                 PromptBanner(
                     online = online,
+                    answers = promptAnswers(agent?.let(TranscriptLocator::format)),
                     excerpt = if (showChat) output.lines().filter { it.isNotBlank() }.takeLast(10).joinToString("\n") else null,
                     onKeys = { keys -> act { sendKeys(paneId, keys) } },
                 )
@@ -906,7 +917,7 @@ private fun TerminalView(output: String, ansi: Boolean, presented: @Composable (
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PromptBanner(online: Boolean, excerpt: String?, onKeys: (List<String>) -> Unit) {
+private fun PromptBanner(online: Boolean, answers: List<Pair<String, List<String>>>, excerpt: String?, onKeys: (List<String>) -> Unit) {
     Panel(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = MaterialTheme.colorScheme.errorContainer,
@@ -924,9 +935,14 @@ private fun PromptBanner(online: Boolean, excerpt: String?, onKeys: (List<String
                 ) { TerminalText(excerpt) }
             }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = online, onClick = { onKeys(listOf("y")) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) { Text("y") }
-                FilledTonalButton(enabled = online, onClick = { onKeys(listOf("n")) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) { Text("n") }
-                OutlinedButton(enabled = online, onClick = { onKeys(listOf("enter")) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) { Text("Enter") }
+                answers.forEachIndexed { index, (label, keys) ->
+                    val send = { onKeys(keys) }
+                    when (index) {
+                        0 -> Button(enabled = online, onClick = send, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) { Text(label) }
+                        1 -> FilledTonalButton(enabled = online, onClick = send, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) { Text(label) }
+                        else -> OutlinedButton(enabled = online, onClick = send, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) { Text(label) }
+                    }
+                }
             }
         }
     }
