@@ -46,6 +46,12 @@ TUI CLI calls, including commands from the fake agent. Never send test input to 
 Add `--desktop` after `--isolated` to check adoption, concurrent edits and `herdr-app ls` using the installed
 herdr-app, xvfb-run and dbus-run-session in a private app home and virtual display.
 
+### Using the app as a person would
+
+After a change that a user can see, drive the real app and keep screenshots and a video of it:
+`.claude/skills/verify-openherdr/SKILL.md`. It runs the app in an emulator against a private sshd, herdr and herdr-core.
+A change to a screen's labels or steps also changes its recipe in `features/` there.
+
 ## Architecture
 
 - `protocol/` — pure Kotlin. `HerdrProtocol` (NDJSON codec, protocol 22), `HerdrClient` (one request per connection;
