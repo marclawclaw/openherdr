@@ -113,11 +113,15 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -191,6 +195,12 @@ internal data class LoadedTurn(val pane: String, val turn: Long) {
 internal fun LoadedTurn?.visibleTurn(openPane: String, current: Long?, resumed: Boolean): Long? =
     this?.turn?.takeIf { resumed && pane == openPane && it == current }
 
+private val PASSWORD_PROMPT = Regex("""\b(password|passphrase|passcode|pin)\b.*:$""", RegexOption.IGNORE_CASE)
+
+/** Whether a terminal's screen ends in a question whose answer it will not show, such as sudo's. */
+internal fun asksForPassword(screen: String): Boolean =
+    PASSWORD_PROMPT.containsMatchIn(screen.trimEnd().substringAfterLast('\n').trim())
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AgentScreen(
@@ -230,6 +240,8 @@ fun AgentScreen(
     var chat by remember(paneId, agent?.session) { mutableStateOf<ChatState>(ChatState.Loading) }
     // The draft lives outside the screen: it outlasts navigation, a lost link and the process.
     val draft = drafts[draftKey]
+    // Hidden text for a password: null when off. Only ever in memory, so unlike a draft it is never written to disk.
+    var secret by remember(paneId) { mutableStateOf<String?>(null) }
     var expanded by rememberSaveable(paneId) { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var sent by remember { mutableIntStateOf(0) }
@@ -294,9 +306,13 @@ fun AgentScreen(
         }
     }
 
+    fun asksPassword() = agent == null && asksForPassword(if (backend.ansi) Ansi.parse(output).text else output)
+
     // The draft is cleared only once the server took it, so a dead link never eats a prompt.
     fun send() {
-        val text = draft.trim()
+        val hidden = secret
+        // Spaces can be part of a password.
+        val text = hidden ?: draft.trim()
         if (!online || text.isEmpty() || sending) return
         sending = true
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -304,13 +320,16 @@ fun AgentScreen(
             val result = runCatching { submit(paneId, text) }
             sending = false
             result.onSuccess {
-                if (drafts[draftKey].trim() == text) drafts[draftKey] = ""
+                // Still hidden while the prompt shows, as it may ask again.
+                if (hidden != null) secret = if (asksPassword()) "" else null
+                else if (drafts[draftKey].trim() == text) drafts[draftKey] = ""
                 sent++
                 expanded = false
                 delay(250)
                 reload()
             }.onFailure {
                 snackbar.showSnackbar(if (it is dev.cambraia.openherdr.protocol.SubmissionUncertain) it.message.orEmpty()
+                    else if (hidden != null) "Could not send. ${it.message.orEmpty()}".trim()
                     else "Could not send. Your draft is saved. ${it.message.orEmpty()}".trim())
             }
         }
@@ -403,6 +422,12 @@ fun AgentScreen(
     }
     LaunchedEffect(revision) { if (!showChat || blocked) reload() }
 
+    // A password prompt turns hidden text on, and its end turns it off unless something is typed.
+    val asked = remember(output, agent == null) { asksPassword() }
+    LaunchedEffect(asked) { if (asked) secret = secret ?: "" else if (secret?.isEmpty() == true) secret = null }
+    // A password is never left in the box for an agent.
+    LaunchedEffect(agent == null) { if (agent != null) secret = null }
+
     // Conversation: located from the session herdr reports, then followed as the file grows.
     val session = agent?.session
     LaunchedEffect(paneId, session, chatCapable, online) {
@@ -486,8 +511,10 @@ fun AgentScreen(
             }
 
             Composer(
-                draft = draft,
-                onDraft = { drafts[draftKey] = it },
+                draft = secret ?: draft,
+                onDraft = { if (secret != null) secret = it else drafts[draftKey] = it },
+                hidden = secret != null,
+                onHidden = { on: Boolean -> secret = if (on) "" else null }.takeIf { agent == null },
                 voice = voice,
                 placeholder = if (agent != null) "Message the agent" else "Run a command",
                 sendOnEnter = agent == null,
@@ -1007,6 +1034,8 @@ private fun clock(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds
 private fun Composer(
     draft: String,
     onDraft: (String) -> Unit,
+    hidden: Boolean,
+    onHidden: ((Boolean) -> Unit)?,
     placeholder: String,
     voice: DictationState,
     sendOnEnter: Boolean,
@@ -1064,8 +1093,10 @@ private fun Composer(
                     TextField(
                         value = draft,
                         onValueChange = onDraft,
-                        placeholder = { Text(placeholder) },
-                        maxLines = if (expanded) Int.MAX_VALUE else 5,
+                        placeholder = { Text(if (hidden) "Hidden text, such as a password" else placeholder) },
+                        singleLine = hidden,
+                        maxLines = if (hidden) 1 else if (expanded) Int.MAX_VALUE else 5,
+                        visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
                         shape = RoundedCornerShape(28.dp),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
@@ -1078,10 +1109,13 @@ private fun Composer(
                         keyboardOptions = KeyboardOptions(
                             imeAction = if (sendOnEnter) ImeAction.Send else ImeAction.Default,
                             capitalization = if (sendOnEnter) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
+                            // Keyboards do not suggest or learn what is typed as a password.
+                            keyboardType = if (hidden) KeyboardType.Password else KeyboardType.Unspecified,
                         ),
                         keyboardActions = KeyboardActions(onSend = { onSend() }),
                         modifier = Modifier.fillMaxWidth()
-                            .then(if (expanded) Modifier.height((LocalConfiguration.current.screenHeightDp * 0.36f).dp) else Modifier),
+                            .then(if (hidden) Modifier.semantics { password() } else Modifier)
+                            .then(if (expanded && !hidden) Modifier.height((LocalConfiguration.current.screenHeightDp * 0.36f).dp) else Modifier),
                     )
                     Row(Modifier.padding(start = 4.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (canToggleKeys) {
@@ -1089,9 +1123,14 @@ private fun Composer(
                                 Icon(Glyphs.Keyboard, contentDescription = if (keysOpen) "Hide keys" else "Show keys", tint = if (keysOpen) Graphite.text else Graphite.muted)
                             }
                         }
+                        if (onHidden != null) {
+                            IconButton(onClick = { onHidden(!hidden) }) {
+                                Icon(Glyphs.Hide, contentDescription = if (hidden) "Stop hiding text" else "Hide text", tint = if (hidden) Graphite.text else Graphite.muted)
+                            }
+                        }
                         var menu by remember { mutableStateOf(false) }
                         var pasteable by remember { mutableStateOf(false) }
-                        Box {
+                        if (!hidden) Box {
                             IconButton(
                                 onClick = {
                                     pasteable = clipboardImage(context) != null
@@ -1107,7 +1146,7 @@ private fun Composer(
                                 DropdownMenuItem(text = { Text("File") }, onClick = { menu = false; onFile() })
                             }
                         }
-                        IconButton(onClick = { onExpanded(!expanded) }) {
+                        if (!hidden) IconButton(onClick = { onExpanded(!expanded) }) {
                             Icon(
                                 if (expanded) Glyphs.Collapse else Glyphs.Expand,
                                 contentDescription = if (expanded) "Smaller editor" else "Bigger editor",
@@ -1115,7 +1154,7 @@ private fun Composer(
                             )
                         }
                         Spacer(Modifier.weight(1f))
-                        FilledTonalIconButton(
+                        if (!hidden) FilledTonalIconButton(
                             onClick = onMic,
                             shapes = IconButtonDefaults.shapes(),
                             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Graphite.highest),
@@ -1123,7 +1162,7 @@ private fun Composer(
                         ) { Icon(Glyphs.Mic, contentDescription = "Dictate") }
                         FilledIconButton(
                             onClick = onSend,
-                            enabled = draft.isNotBlank() && online && !sending,
+                            enabled = (if (hidden) draft.isNotEmpty() else draft.isNotBlank()) && online && !sending,
                             shapes = IconButtonDefaults.shapes(),
                             modifier = Modifier.padding(start = 8.dp).size(48.dp),
                         ) {

@@ -94,6 +94,7 @@ be installed at once, and each has its own device key, servers and settings.
   read from the agent's own session file over SFTP. The colored terminal is one tap away.
 - One-tap answers (`y`, `n`, `Enter`, `1`–`3`, arrows, `Esc`, `Ctrl+C`), with the waiting prompt shown inline
 - Plain terminals are first-class: open them in the same terminal view and run commands
+- Hidden text for passwords in plain terminals. It turns on by itself at prompts such as `sudo`'s, and is never saved.
 - Create workspaces, tabs and panes, optionally starting `claude` or `pi`. New panes open in the background so
   the PC keeps its focus. Closing always lists what will end first.
 - Attach photos, screenshots or files to a prompt. They are uploaded over SFTP to a private directory on the server.
