@@ -54,6 +54,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -113,6 +114,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -124,6 +126,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
+import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
@@ -730,6 +735,26 @@ private fun UserBubble(text: String) {
     }
 }
 
+/** A code block of a message: long lines scroll sideways, and the button copies all of it. */
+@Composable
+private fun CodeBlock(code: String, language: String?, style: TextStyle) {
+    Surface(color = Graphite.raised, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Column {
+            DisableSelection {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        language.orEmpty(),
+                        style = MaterialTheme.typography.labelMedium, color = Graphite.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(start = 12.dp),
+                    )
+                    CopyButton(code, "Copy")
+                }
+            }
+            Text(code, style = style, modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
+        }
+    }
+}
+
 @Composable
 private fun AssistantText(text: String, modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
@@ -746,6 +771,10 @@ private fun AssistantText(text: String, modifier: Modifier = Modifier) {
                 inlineCode = type.bodyLarge.copy(fontFamily = Mono, fontSize = 14.sp),
                 bullet = type.bodyLarge, list = type.bodyLarge, ordered = type.bodyLarge,
                 quote = type.bodyLarge.copy(color = Graphite.muted),
+            ),
+            components = markdownComponents(
+                codeFence = { MarkdownCodeFence(it.content, it.node, it.typography.code) { code, language, style -> CodeBlock(code, language, style) } },
+                codeBlock = { MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, language, style -> CodeBlock(code, language, style) } },
             ),
             modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp),
         )
