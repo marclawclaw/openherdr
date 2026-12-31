@@ -83,6 +83,7 @@ private val Colors = darkColorScheme(
     outlineVariant = Color(0xFF2A2B31),
     inverseSurface = Graphite.text,
     inverseOnSurface = Graphite.page,
+    inversePrimary = Graphite.page,
     scrim = Color(0xCC000000),
 )
 
