@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.marclaw.openherdr"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         // sherpa-onnx ships native libraries per ABI; phones are arm64, emulators x86_64.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
