@@ -149,9 +149,9 @@ class ConnectionManager(
 
     @Synchronized
     fun connect(profile: ServerProfile) {
-        disconnect()
+        // Straight to Connecting: ConnectionService stops itself on Idle, and trusting a host does not start it again.
+        end(Connection.Connecting(profile, 0))
         val token = generation
-        _connection.value = Connection.Connecting(profile, 0)
         job = scope.launch { run(profile, token) }
     }
 
@@ -161,12 +161,14 @@ class ConnectionManager(
     }
 
     @Synchronized
-    fun disconnect() {
+    fun disconnect() = end(Connection.Idle)
+
+    private fun end(next: Connection) {
         generation++
         job?.cancel()
         job = null
         active.clear()
-        _connection.value = Connection.Idle
+        _connection.value = next
         _snapshot.value = Snapshot()
     }
 
