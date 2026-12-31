@@ -6,6 +6,7 @@ Usage, inside a pane of the fixture's herdr TUI: stand-in-claude.py HERDR_SESSIO
 It writes a Claude session file, draws its screen the way herdr recognises Claude's state, and reads the keyboard:
   a prompt with the word "approve"  -> asks for permission: Enter runs the command, Esc denies it
   a prompt with the word "choose"   -> asks a three-option question
+  a prompt with the word "code"     -> replies with code blocks of two lines, one line and three lines
   any other prompt                  -> works for a few seconds, then replies
 """
 import json
@@ -26,6 +27,28 @@ PANE = os.environ["HERDR_PANE_ID"]
 CWD = os.getcwd()
 FILE = Path.home() / ".claude/projects" / re.sub(r"[^A-Za-z0-9]", "-", CWD) / f"{SESSION}.jsonl"
 WORK_SECONDS = 4
+CODE = """Here is the build script:
+
+```bash
+OPENHERDR_KEYSTORE_PROPERTIES=/none ./gradlew :app:assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+One line:
+
+```
+git status
+```
+
+And a plain block:
+
+```
+first line
+
+third line
+```
+
+Run it from the repository root."""
 
 
 RULE = "─" * 40
@@ -146,6 +169,8 @@ def main():
             ask_permission()
         elif "choose" in prompt.lower():
             ask_question()
+        elif "code" in prompt.lower():
+            say(CODE)
         else:
             say(f"Finished: {prompt}")
 

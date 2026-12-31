@@ -54,7 +54,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -763,22 +762,13 @@ private fun UserBubble(text: String) {
     }
 }
 
-/** A code block of a message: long lines scroll sideways, and the button copies all of it. */
+/** A code block of a message: long lines scroll sideways, and the symbol beside them copies all of it. */
 @Composable
-private fun CodeBlock(code: String, language: String?, style: TextStyle) {
+private fun CodeBlock(code: String, style: TextStyle) {
     Surface(color = Graphite.raised, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Column {
-            DisableSelection {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        language.orEmpty(),
-                        style = MaterialTheme.typography.labelMedium, color = Graphite.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(start = 12.dp),
-                    )
-                    CopyButton(code, "Copy")
-                }
-            }
-            Text(code, style = style, modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
+        Row {
+            Text(code, style = style, modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
+            CopyIcon(code, "Copy code")
         }
     }
 }
@@ -801,8 +791,8 @@ private fun AssistantText(text: String, modifier: Modifier = Modifier) {
                 quote = type.bodyLarge.copy(color = Graphite.muted),
             ),
             components = markdownComponents(
-                codeFence = { MarkdownCodeFence(it.content, it.node, it.typography.code) { code, language, style -> CodeBlock(code, language, style) } },
-                codeBlock = { MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, language, style -> CodeBlock(code, language, style) } },
+                codeFence = { MarkdownCodeFence(it.content, it.node, it.typography.code) { code, _, style -> CodeBlock(code, style) } },
+                codeBlock = { MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, _, style -> CodeBlock(code, style) } },
             ),
             modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp),
         )

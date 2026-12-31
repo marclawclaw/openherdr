@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -191,9 +194,9 @@ fun Fingerprint(text: String) {
     }
 }
 
-/** Copies [copy], and says so for a moment. */
+/** Gives [button] whether [copy] was just copied, and the action that copies it. */
 @Composable
-internal fun CopyButton(copy: String, label: String, modifier: Modifier = Modifier) {
+private fun Copying(copy: String, button: @Composable (copied: Boolean, onCopy: () -> Unit) -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var copies by remember { mutableIntStateOf(0) }
@@ -204,15 +207,31 @@ internal fun CopyButton(copy: String, label: String, modifier: Modifier = Modifi
         delay(2_000)
         copied = false
     }
-    TextButton(
-        onClick = {
-            scope.launch {
-                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("OpenHerdr", copy)))
-                copies++
-            }
-        },
-        modifier = modifier,
-    ) { Text(if (copied) "Copied" else label) }
+    button(copied) {
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("OpenHerdr", copy)))
+            copies++
+        }
+    }
+}
+
+/** Copies [copy], and says so for a moment. */
+@Composable
+private fun CopyButton(copy: String, label: String, modifier: Modifier = Modifier) = Copying(copy) { copied, onCopy ->
+    TextButton(onClick = onCopy, modifier = modifier) { Text(if (copied) "Copied" else label) }
+}
+
+/** [CopyButton] as a symbol. It is lower than Material's 48 dp so that it fits beside a single line of code. */
+@Composable
+internal fun CopyIcon(copy: String, description: String, modifier: Modifier = Modifier) = Copying(copy) { copied, onCopy ->
+    Box(modifier.size(width = 44.dp, height = 32.dp).clickable(role = Role.Button, onClick = onCopy), contentAlignment = Alignment.Center) {
+        Icon(
+            if (copied) Icons.Default.Check else Glyphs.Copy,
+            contentDescription = if (copied) "Copied" else description,
+            tint = Graphite.muted,
+            modifier = Modifier.size(16.dp),
+        )
+    }
 }
 
 /** [text] in a box with a button that copies [copy], for what the user has to type or compare on another machine. */
