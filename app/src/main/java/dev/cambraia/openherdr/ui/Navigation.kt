@@ -13,6 +13,7 @@ sealed interface Screen {
     data object Home : Screen
     data class Editor(val profileId: String?) : Screen
     data object DeviceKey : Screen
+    data object Shortcuts : Screen
     data class Agent(val paneId: String) : Screen
 }
 

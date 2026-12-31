@@ -25,7 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.cambraia.openherdr.data.Shortcut
 import dev.cambraia.openherdr.protocol.Agent
 import dev.cambraia.openherdr.protocol.AgentStatus
 import dev.cambraia.openherdr.protocol.AnsiText
@@ -143,6 +146,26 @@ fun StatusPill(status: AgentStatus, modifier: Modifier = Modifier) {
 
         }
     }
+}
+
+/** A shortcut as the terminal view shows it; [active] is the one being edited. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun KeyButton(shortcut: Shortcut, modifier: Modifier = Modifier, enabled: Boolean = true, active: Boolean = false, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val (container, content) = when {
+        shortcut.interrupts -> if (active) colors.error to colors.onError else colors.errorContainer to colors.onErrorContainer
+        active -> colors.primary to colors.onPrimary
+        else -> Graphite.high to Graphite.text
+    }
+    FilledTonalButton(
+        enabled = enabled,
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = container, contentColor = content),
+        contentPadding = ButtonDefaults.SmallContentPadding,
+        modifier = modifier,
+    ) { Text(shortcut.label) }
 }
 
 /** Segmented list shape: big outer corners on the group, small ones between items. */
