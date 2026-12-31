@@ -23,7 +23,6 @@ Pushing a `v<versionName>` tag runs `.github/workflows/release.yml`, which signs
 `RELEASE_KEYSTORE_PASSWORD` secrets and publishes the APK that Obtainium installs. Bump `versionCode` and `versionName`
 first, and only tag when the user asks for a release. `scripts/check-apk-cert.sh` fails the release if the APK's
 certificate is not the one in the README. The key cannot be replaced: losing it ends updates for installed apps.
-`scripts/backup-release-key.sh` saves it in Bitwarden.
 
 ### Speech model (dictation)
 
