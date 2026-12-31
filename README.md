@@ -17,6 +17,10 @@ conversations and answer them from your phone, over plain SSH.</p>
 </p>
 
 <p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/openherdr"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" height="56" alt="Get it on Obtainium"></a>
+</p>
+
+<p align="center">
   <a href="#-quick-start">Quick start</a> ·
   <a href="#-features">Features</a> ·
   <a href="#-herdr-desktop">Herdr desktop</a> ·
@@ -51,8 +55,9 @@ talks to herdr's own socket through SSH.
 
 ## ⚡ Quick start
 
-1. **Install** the APK from [Releases](https://github.com/enzodevs/openherdr/releases) (check it against the
-   published `.sha256`), or [build it](#-build). Herdr desktop support is on `main` and not in a release yet.
+1. **Install** it with [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/openherdr),
+   which also keeps it updated, or take the APK from [Releases](https://github.com/marclawclaw/openherdr/releases).
+   [Verify it](#verify-the-apk) before the first install. You can also [build it](#-build).
 2. **Share the device key.** In the app, open **Device key** and send the public key to yourself.
 3. **Authorize it** on the server in `~/.ssh/authorized_keys`, restricted to what the app needs:
 
@@ -65,6 +70,22 @@ talks to herdr's own socket through SSH.
 
 The server needs `sshd` with public key login and herdr running. Stream local forwarding is on by default
 in OpenSSH. More detail in [Setup](#-setup).
+
+### Verify the APK
+
+Copy this into [AppVerifier](https://github.com/soupslurpr/AppVerifier) to check the package name and signing
+certificate (SHA-256):
+
+```
+dev.cambraia.openherdr
+4F:D7:23:35:8A:CB:90:68:25:AD:58:B0:16:3C:96:9C:0A:8A:68:6C:DB:93:B6:28:E9:A6:74:55:B9:D8:93:77
+```
+
+On a computer, `apksigner verify --print-certs openherdr-<version>.apk` prints the same hash in lowercase without colons.
+
+These builds are signed with this repository's own key. Android will not install them over a build signed with another
+key, such as one from [enzodevs/openherdr](https://github.com/enzodevs/openherdr): uninstall that one first. That
+deletes its device key, so you will have to authorize the new one on your servers.
 
 ## ✨ Features
 
