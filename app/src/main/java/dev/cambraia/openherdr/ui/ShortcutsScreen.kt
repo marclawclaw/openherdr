@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,28 +39,38 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.cambraia.openherdr.data.KeyModifier
 import dev.cambraia.openherdr.data.Shortcut
 import dev.cambraia.openherdr.data.moved
 
-/** Edits the row of keys above the message field. Every change is saved as it is made. */
+/** Edits the row of buttons above the message field. Every change is saved as it is made. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShortcutsScreen(row: List<Shortcut>, onChange: (List<Shortcut>) -> Unit, onBack: () -> Unit) {
-    var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    // The button whose text is being edited, or the end of the row for a new one.
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     var modifier by rememberSaveable { mutableStateOf(KeyModifier.None) }
     var typed by rememberSaveable { mutableStateOf("") }
     var confirmRestore by remember { mutableStateOf(false) }
-    val selected = row.firstOrNull { it.key == selectedKey }
+    val selected = selectedIndex?.let(row::getOrNull)
 
     fun add(shortcut: Shortcut) {
+        selectedIndex = row.size
         onChange(row + shortcut)
-        selectedKey = shortcut.key
+    }
+
+    fun move(shortcut: Shortcut, by: Int) {
+        val moved = row.moved(shortcut, by)
+        selectedIndex = moved.indexOf(shortcut)
+        onChange(moved)
     }
 
     Scaffold(
@@ -72,19 +84,20 @@ fun ShortcutsScreen(row: List<Shortcut>, onChange: (List<Shortcut>) -> Unit, onB
         Column(Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             SectionLabel("Your buttons")
             Keys {
-                row.forEach { shortcut ->
+                row.forEachIndexed { index, shortcut ->
                     key(shortcut) {
                         val active = shortcut == selected
-                        KeyButton(shortcut, Modifier.semantics { this.selected = active }, active = active) { selectedKey = shortcut.key }
+                        KeyButton(shortcut, Modifier.semantics { this.selected = active }, active = active) { selectedIndex = index }
                     }
                 }
             }
             Box(Modifier.padding(top = 4.dp).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                 if (selected != null) {
                     Keys {
-                        Action("Move left", enabled = selected != row.first()) { onChange(row.moved(selected, -1)) }
-                        Action("Move right", enabled = selected != row.last()) { onChange(row.moved(selected, 1)) }
-                        Action("Remove") { onChange(row - selected); selectedKey = null }
+                        if (selected is Shortcut.Text) Action("Edit") { editing = selectedIndex }
+                        Action("Move left", enabled = selected != row.first()) { move(selected, -1) }
+                        Action("Move right", enabled = selected != row.last()) { move(selected, 1) }
+                        Action("Remove") { onChange(row - selected); selectedIndex = null }
                     }
                 } else {
                     Text(
@@ -95,6 +108,7 @@ fun ShortcutsScreen(row: List<Shortcut>, onChange: (List<Shortcut>) -> Unit, onB
             }
 
             SectionLabel("Add a button")
+            OutlinedButton(onClick = { editing = row.size }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Text("Add text or command") }
             Segmented(KeyModifier.entries.map { it.name }, modifier.ordinal, { modifier = KeyModifier.entries[it] })
             val shortcut = typed.singleOrNull()?.let { Shortcut.typed(modifier, it) }
             val addTyped = { if (shortcut != null && shortcut !in row) add(shortcut) }
@@ -136,15 +150,67 @@ fun ShortcutsScreen(row: List<Shortcut>, onChange: (List<Shortcut>) -> Unit, onB
         }
     }
 
+    editing?.let { index ->
+        TextShortcutDialog(
+            initial = row.getOrNull(index) as? Shortcut.Text,
+            others = row.filterIndexed { i, _ -> i != index },
+            onSave = {
+                onChange(row.take(index) + it + row.drop(index + 1))
+                selectedIndex = index
+                editing = null
+            },
+            onDismiss = { editing = null },
+        )
+    }
     if (confirmRestore) {
         AlertDialog(
             onDismissRequest = { confirmRestore = false },
             title = { Text("Restore the default buttons?") },
             text = { Text("Your own row of buttons is discarded.") },
-            confirmButton = { TextButton(onClick = { confirmRestore = false; onChange(Shortcut.Default) }) { Text("Restore") } },
+            confirmButton = { TextButton(onClick = { confirmRestore = false; selectedIndex = null; onChange(Shortcut.Default) }) { Text("Restore") } },
             dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Cancel") } },
         )
     }
+}
+
+@Composable
+private fun TextShortcutDialog(initial: Shortcut.Text?, others: List<Shortcut>, onSave: (Shortcut) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initial?.text.orEmpty()) }
+    var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
+    var send by rememberSaveable { mutableStateOf(initial?.send ?: true) }
+    val shortcut = Shortcut.text(text, name, send)
+    val taken = shortcut != null && shortcut in others
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "Add text or command" else "Edit button") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    text, { text = it }, label = { Text("Text or command") }, maxLines = 6, isError = taken,
+                    supportingText = if (taken) ({ Text("You already have this button.") }) else null,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = Mono),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(name, { name = it }, label = { Text("Name (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(
+                    Modifier.fillMaxWidth().toggleable(send, role = Role.Switch) { send = it },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Send right away", color = Graphite.text)
+                        Text(
+                            if (send) "A tap sends it and presses Enter." else "A tap puts it in the message field, for you to finish.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Switch(send, onCheckedChange = null)
+                }
+            }
+        },
+        confirmButton = { TextButton(enabled = shortcut != null && !taken, onClick = { shortcut?.let(onSave) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable

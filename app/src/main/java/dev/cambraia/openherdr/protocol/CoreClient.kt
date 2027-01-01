@@ -63,7 +63,7 @@ object CoreProtocol {
 }
 
 class SubmissionUncertain(cause: Throwable) :
-    IOException("Delivery is uncertain. Check the terminal before sending again. Your draft is saved.", cause)
+    IOException("Delivery is uncertain. Check the terminal before sending again.", cause)
 
 class CreationUncertain(cause: Throwable, val requestId: String) :
     IOException("Creation is uncertain. Check the previous request before creating again.", cause)
