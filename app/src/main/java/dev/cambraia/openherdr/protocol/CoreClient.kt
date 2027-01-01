@@ -1,5 +1,6 @@
 package dev.cambraia.openherdr.protocol
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -194,20 +195,15 @@ class CoreClient(private val opener: StreamOpener, private val io: CoroutineDisp
     /** Puts a viewer of [size] on a live terminal, which takes that size. The caller closes the link. */
     suspend fun attach(address: String, size: TerminalSize, history: Int): TerminalLink {
         val expected = checkNotNull(instance) { "Discover core before opening a terminal" }
-        return withTimeoutOrNull(rpcTimeoutMillis) {
-            val stream = acquire()
-            try {
-                suspendCancellableCoroutine { reply ->
-                    reply.invokeOnCancellation { stream.close() }
-                    CoroutineScope(io).launch {
-                        reply.resumeWith(runCatching { TerminalLink.open(stream, expected, address, size, history) })
-                    }
-                }
-            } catch (e: Exception) {
-                stream.close()
-                throw e
-            }
-        } ?: throw IOException("Timed out opening the terminal")
+        val stream = withTimeoutOrNull(rpcTimeoutMillis) { acquire() } ?: throw IOException("Timed out opening the terminal")
+        val opening = CoroutineScope(io).async { TerminalLink.open(stream, expected, address, size, history) }
+        return try {
+            withTimeoutOrNull(rpcTimeoutMillis) { opening.await() } ?: throw IOException("Timed out opening the terminal")
+        } catch (e: Exception) {
+            // Core may have attached by now, and only a goodbye gives the computer its size back. Never on the main thread.
+            CoroutineScope(io).launch { withTimeoutOrNull(5_000) { runCatching { opening.await() }.getOrNull() }?.close() ?: stream.close() }
+            throw e
+        }
     }
 
     suspend fun submit(address: String, text: String) {

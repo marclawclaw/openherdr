@@ -113,7 +113,11 @@ class TerminalEmulator(private val size: TerminalSize, private val keepHistory: 
     private var style = AnsiStyle()
     private var top = 0
     private var bottom = lines - 1
-    private var saved = Saved(0, 0, AnsiStyle(), false)
+    private var savedMain = Saved(0, 0, AnsiStyle(), false)
+    private var savedAlternate = savedMain
+    private var saved
+        get() = if (alternate == null) savedMain else savedAlternate
+        set(value) = if (alternate == null) savedMain = value else savedAlternate = value
     private var graphics = false
     private var autowrap = true
     private var insert = false
@@ -157,7 +161,7 @@ class TerminalEmulator(private val size: TerminalSize, private val keepHistory: 
             state == State.Charset -> { graphics = b == '0'.code; state = State.Ground }
             state == State.Skip -> state = State.Ground
             b >= 0x40 -> { state = State.Ground; command(params.toString(), b.toChar()) }
-            else -> params.append(b.toChar())
+            else -> if (params.length < 256) params.append(b.toChar())
         }
     }
 
@@ -201,7 +205,7 @@ class TerminalEmulator(private val size: TerminalSize, private val keepHistory: 
     }
 
     private fun put(code: Int) {
-        if (!Character.isValidCodePoint(code) || code in 0xd800..0xdfff) return
+        if (!Character.isValidCodePoint(code) || code in 0xd800..0xdfff || code in 0x80..0x9f) return
         val shown = if (graphics && code in 0x5f..0x7e) GRAPHICS[code - 0x5f].toString() else String(Character.toChars(code))
         val width = cellWidth(code)
         if (width == 0) {
@@ -308,6 +312,7 @@ class TerminalEmulator(private val size: TerminalSize, private val keepHistory: 
         insert = false
         originMode = false
         cursorShown = true
+        updating = false
         modes = modes.copy(cursorKeys = false)
         saved = Saved(0, 0, AnsiStyle(), false)
     }
@@ -405,7 +410,7 @@ class TerminalEmulator(private val size: TerminalSize, private val keepHistory: 
             1 -> modes = modes.copy(cursorKeys = on)
             6 -> { originMode = on; move(if (on) top else 0, 0) }
             7 -> autowrap = on
-            9, 1000, 1002, 1003 -> if (on || modes.mouse == number) modes = modes.copy(mouse = if (on) number else 0)
+            9, 1000, 1002, 1003 -> modes = modes.copy(mouse = if (on) number else 0)
             1006 -> modes = modes.copy(sgrMouse = on)
             25 -> cursorShown = on
             47, 1047, 1049 -> {

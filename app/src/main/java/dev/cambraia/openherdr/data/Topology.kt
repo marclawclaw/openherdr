@@ -19,7 +19,7 @@ data class PaneNode(val pane: Pane, val agent: Agent?, val command: String?) {
     /** A second line that adds something the title does not already say. */
     val detail: String?
         get() = when {
-            agent != null -> agent.title ?: agent.terminalTitle ?: pane.terminalTitle
+            agent != null -> agent.waitingFor ?: agent.title ?: agent.terminalTitle ?: pane.terminalTitle
             command != null && pane.label?.isNotBlank() == true -> command
             else -> pane.terminalTitle?.takeIf { it.isNotBlank() && it != title }
         }

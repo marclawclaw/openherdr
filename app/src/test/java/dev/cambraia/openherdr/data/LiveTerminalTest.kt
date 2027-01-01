@@ -34,7 +34,7 @@ private class FakeCore(val name: String, private val log: MutableList<String>, p
     fun serve() = Thread {
         try {
             val input = DataInputStream(fromPhone)
-            while (input.read() != '\n'.code) Unit
+            while (input.read() != '\n'.code) { }
             toPhone.write("""{"jsonrpc":"2.0","id":0,"result":{"generation":1,"core":{"id":"$instance"}}}""".toByteArray() + '\n'.code.toByte())
             while (true) {
                 val head = ByteBuffer.wrap(ByteArray(9).also(input::readFully)).order(ByteOrder.LITTLE_ENDIAN)
@@ -112,6 +112,35 @@ class LiveTerminalTest {
         live.type("y")
         logged("link2 gets y")
         assertTrue(log.none { "old" in it })
+    }
+
+    @Test fun aWholeLineIsSentOrSaidToBeLost() = attached {
+        shows("link1")
+        live.submit("make test", secret = false)
+        logged("link1 gets make test\r")
+        cores[0].drop()
+        live.connected.first { !it }
+        assertTrue(runCatching { live.submit("lost", secret = false) }.exceptionOrNull() is IOException)
+    }
+
+    @Test fun onlyOneLinkIsOpenedAfterManyTries() {
+        val opened = CopyOnWriteArrayList<Int>()
+        var down = true
+        val live = LiveTerminal { size ->
+            opened += size.rows
+            if (down) throw IOException("no route")
+            FakeCore("up", log).link(size)
+        }
+        attached(live) {
+            live.problem.first { it != null }
+            repeat(5) { live.takeOver(); delay(20) }
+            down = false
+            live.takeOver()
+            live.connected.first { it }
+            val tries = opened.size
+            delay(2_000)
+            assertEquals(tries, opened.size)
+        }
     }
 
     @Test fun aTerminalThatIsGoneIsNotAskedForAgain() {

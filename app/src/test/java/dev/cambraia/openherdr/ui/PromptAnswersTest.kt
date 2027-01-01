@@ -16,7 +16,7 @@ class PromptAnswersTest {
     }
 
     @Test fun `Claude gets no keys while something else holds it up, because Esc would interrupt it`() {
-        for (screen in listOf("", "✻ Running gh pr create…\n❯ \n esc to interrupt", prompt + "line\n".repeat(40) + "❯ "))
+        for (screen in listOf("", "✻ Running gh pr create…\n❯ \n esc to interrupt", "❯ 1. Yes, as I said\n✻ Running gh pr create…\n❯ "))
             assertEquals(screen, emptyList<Any>(), answers("claude-code", screen))
     }
 

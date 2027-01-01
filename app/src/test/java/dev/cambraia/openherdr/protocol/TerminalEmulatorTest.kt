@@ -68,6 +68,14 @@ class TerminalEmulatorTest {
         assertNull(screen("\u001b[?25l").cursor)
     }
 
+    @Test fun whatAProgramLeavesBehindDoesNotReachTheShell() {
+        assertEquals(listOf("$ x", "", ""), rows("$ \u001b[?1049h\u001b[3;5H\u001b7\u001b[?1049lx"))
+        val emulator = TerminalEmulator(TerminalSize(10, 3))
+        emulator.feed("\u001b[?1000h\u001b[?1002h\u001b[?1000l\u001b[?2026h\u001bcx".toByteArray())
+        assertEquals(0, emulator.screen().modes.mouse)
+        assertFalse(emulator.updating)
+    }
+
     @Test fun hostileOutputStaysOnTheScreen() {
         val emulator = TerminalEmulator(TerminalSize(5, 2))
         val random = java.util.Random(7)

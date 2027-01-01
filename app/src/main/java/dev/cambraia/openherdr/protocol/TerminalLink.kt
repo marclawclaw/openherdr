@@ -21,6 +21,7 @@ class TerminalLink private constructor(
     /** Shows each new state of the screen until the terminal or the connection ends. */
     fun follow(show: (TerminalScreen) -> Unit) {
         val emulator = TerminalEmulator(size)
+        var drawn = System.nanoTime()
         while (!closed) {
             val frame = try { readFrame(input) } catch (e: IOException) { if (closed) return else throw e }
             if (frame.channel != channel) continue
@@ -28,7 +29,11 @@ class TerminalLink private constructor(
                 DATA -> {
                     emulator.feed(frame.body)
                     write(stream, channel, CREDIT, words(frame.body.size))
-                    if (!emulator.updating) show(emulator.screen())
+                    // A program that was killed halfway never says that its update is complete.
+                    if (!emulator.updating || System.nanoTime() - drawn > 500_000_000) {
+                        drawn = System.nanoTime()
+                        show(emulator.screen())
+                    }
                 }
                 CLOSE -> return
             }

@@ -45,9 +45,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,12 +64,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -79,6 +84,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,7 +118,7 @@ internal class TerminalKeyboard(private val live: LiveTerminal) {
     /** Ctrl is held for the next character. */
     var ctrl by mutableStateOf(false)
     /** Counts what was typed, so that the screen can go back to its end. */
-    var typed by mutableStateOf(0)
+    var typed by mutableIntStateOf(0)
         private set
 
     private val input get() = view?.context?.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
@@ -127,10 +133,11 @@ internal class TerminalKeyboard(private val live: LiveTerminal) {
 
     fun type(text: String) {
         typed++
-        if (ctrl && text.isNotEmpty()) {
-            ctrl = false
-            if (live.press("ctrl+" + text.first().lowercase())) return
-        }
+        val held = ctrl && text.length == 1
+        ctrl = false
+        if (held && live.press("ctrl+" + text.lowercase())) return
+        // A whole clipboard from the keyboard: the program must be able to tell its line breaks from Enter.
+        if (text.length > 1 && text.any { it.isISOControl() }) { live.paste(text); return }
         text.split('\n').forEachIndexed { index, line ->
             if (index > 0) live.press("enter")
             if (line.isNotEmpty()) live.type(line)
@@ -143,6 +150,12 @@ internal class TerminalKeyboard(private val live: LiveTerminal) {
         ctrl = false
         return held && live.press("ctrl+$key") || live.press(key)
     }
+
+    /** From a button beside the keyboard, which still holds the word that it was composing. */
+    fun pressBeside(key: String): Boolean {
+        view?.let { input?.restartInput(it) }
+        return press(key)
+    }
 }
 
 /** Takes the focus for the keyboard. What is typed shows when the program draws it, so it holds no text of its own. */
@@ -153,15 +166,16 @@ private class KeyboardView(context: Context, private val keyboard: TerminalKeybo
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
+    private var composing = ""
+
     override fun onCheckIsTextEditor() = true
 
     override fun onCreateInputConnection(info: EditorInfo): InputConnection {
         // No suggestions, corrections or learning: a shell needs exactly what was typed, and it may be a password.
         info.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         info.imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        composing = ""
         return object : BaseInputConnection(this, false) {
-            private var composing = ""
-
             /** Some keyboards compose a word all the same: only what changed in it is typed. */
             private fun replace(next: String) {
                 val same = composing.commonPrefixWith(next)
@@ -188,15 +202,19 @@ private class KeyboardView(context: Context, private val keyboard: TerminalKeybo
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
                 composing = ""
-                repeat(beforeLength) { keyboard.press("backspace") }
+                repeat(beforeLength.coerceAtMost(1_000)) { keyboard.press("backspace") }
                 return true
             }
 
-            override fun performEditorAction(actionCode: Int): Boolean = keyboard.press("enter")
+            override fun performEditorAction(actionCode: Int): Boolean {
+                composing = ""
+                return keyboard.press("enter")
+            }
         }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        composing = ""
         val name = KEYS[keyCode]
         val prefix = if (event.isCtrlPressed) "ctrl+" else if (event.isAltPressed) "alt+" else if (event.isShiftPressed) "shift+" else ""
         if (name != null) return keyboard.press(prefix + name) || keyboard.press(name)
@@ -232,9 +250,13 @@ internal fun LiveTerminalView(
 ) {
     val newest by live.screen.collectAsStateWithLifecycle()
     val problem by live.problem.collectAsStateWithLifecycle()
+    val connected by live.connected.collectAsStateWithLifecycle(false)
     val size = remember(live) { MutableStateFlow<TerminalSize?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(live) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { live.run(size.filterNotNull()) } }
+
+    // A hardware keyboard types here at once, and not into the button that had the focus.
+    LaunchedEffect(keyboard) { keyboard.view?.requestFocus() }
 
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -244,7 +266,7 @@ internal fun LiveTerminalView(
     LaunchedEffect(atEnd) { held = if (atEnd) null else newest }
     LaunchedEffect(keyboard.typed) { if (keyboard.typed > 0) list.scrollToItem(0) }
     val screen = held ?: newest
-    if (newest != null && problem == null && held == null) presented()
+    if (connected && held == null) presented()
 
     val measurer = rememberTextMeasurer(cacheSize = 256)
     val density = LocalDensity.current
@@ -275,21 +297,24 @@ internal fun LiveTerminalView(
                 }
                 val wantsMouse = screen.modes.mouse != 0
                 val scrolls = !screen.alternate && !wantsMouse
-                LazyColumn(
+                // A finger's minimum size would stretch a button's label over the rows around it, which are other buttons.
+                val exact = LocalViewConfiguration.current.let { remember(it) { object : ViewConfiguration by it { override val minimumTouchTargetSize = DpSize.Zero } } }
+                CompositionLocalProvider(LocalViewConfiguration provides exact) { LazyColumn(
                     state = list,
                     reverseLayout = true,
                     userScrollEnabled = scrolls,
                     modifier = Modifier.fillMaxSize()
-                        .pointerInput(live) {
+                        .pointerInput(live, area, cell) {
                             detectTapGestures(
                                 onLongPress = { onSelect(shown.text) },
                                 onTap = { offset ->
                                     val (column, row) = at(offset)
-                                    if (!live.mouse(Mouse.Click, column, row)) keyboard.show()
+                                    // Scrolled up, the program draws something else than what is under the finger.
+                                    if (held != null || !live.mouse(Mouse.Click, column, row)) keyboard.show()
                                 },
                             )
                         }
-                        .then(if (scrolls) Modifier else Modifier.pointerInput(live) {
+                        .then(if (scrolls) Modifier else Modifier.pointerInput(live, area, cell) {
                             var travelled = 0f
                             detectVerticalDragGestures(onDragStart = { travelled = 0f }) { change, by ->
                                 change.consume()
@@ -312,7 +337,7 @@ internal fun LiveTerminalView(
                             onClick = { column: Int -> live.mouse(Mouse.Click, column, index); Unit }.takeIf { wantsMouse },
                         ) else TerminalLine(screen.history[screen.history.size + index], cell, measurer, null, null)
                     }
-                }
+                } }
                 if (!atEnd) FilledTonalIconButton(
                     onClick = { scope.launch { list.animateScrollToItem(0) } },
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Graphite.highest),
@@ -435,6 +460,7 @@ internal fun TerminalKeys(
             FilledTonalButton(
                 enabled = online,
                 onClick = { keyboard.ctrl = !keyboard.ctrl },
+                modifier = Modifier.semantics { selected = keyboard.ctrl },
                 shapes = ButtonDefaults.shapes(),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = if (keyboard.ctrl) colors.primary else Graphite.high,

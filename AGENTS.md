@@ -84,13 +84,13 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
   labels the request so a lost reply can be reconciled before another create. The desktop adopts labeled terminals into unnamed spaces and tabs when its window is open.
   OpenHerdr only reads the desktop document. Pending creates survive phone process loss and are checked by request ID on the original backend.
   Core also supports confirmed terminal kills. Group rename, group close, directional splits and ANSI reads are TUI capabilities.
+  TUI creates use `focus: false` so the PC keeps its focus; closes always go through a confirmation that lists what ends.
 - `data/LiveTerminal` + `ui/LiveTerminalView` — a core terminal as a viewer attached to it, in colour and at the phone's
   size. Typing goes to the program key by key, also while it is blocked, and a tap is a mouse click when the program
   asked for the mouse. Nothing here knows which program runs: what a program needs, it asks for with terminal modes, and
   a fix that only helps one program belongs in that program. The program takes the size of the viewer that was used last.
   A new size attaches again and then closes the old link; the CLOSE frame gives the computer its size back at once.
   Typing for a link that is gone is dropped, not sent to the next one. TUI panes and older cores keep the polled text.
-  TUI creates use `focus: false` so the PC keeps its focus; closes always go through a confirmation that lists what ends.
 - `transcript/` — chat view of agent sessions. herdr integrations report `agent_session` (Claude Code and Codex: an
   id; Pi: a path). `TranscriptLocator` finds the JSONL over SFTP (Claude: `~/.claude/projects/<cwd with
   non-alphanumerics as '-'>/<id>.jsonl`; Codex: UUIDv7 id → `~/.codex/sessions/YYYY/MM/DD/rollout-*-<id>.jsonl`).

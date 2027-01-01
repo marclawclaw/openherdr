@@ -164,7 +164,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val CLAUDE_OPTION = Regex("""^[\s│]*❯ \d+\. """, RegexOption.MULTILINE)
+private val CLAUDE_OPTION = Regex("""^[\s│]*❯ \d+\. """)
 
 /**
  * The keys that answer a waiting prompt, the main one first. Claude Code's permission prompt ignores `y` and `n`:
@@ -173,7 +173,8 @@ private val CLAUDE_OPTION = Regex("""^[\s│]*❯ \d+\. """, RegexOption.MULTILI
  */
 internal fun promptAnswers(agent: Agent?, screen: String): List<Pair<String, List<String>>> = when {
     agent?.let(TranscriptLocator::format) != TranscriptFormat.Claude -> listOf("y" to listOf("y"), "n" to listOf("n"), "Enter" to listOf("enter"))
-    CLAUDE_OPTION.containsMatchIn(screen.trimEnd().lines().takeLast(30).joinToString("\n")) -> listOf("Enter" to listOf("enter"), "Deny" to listOf("esc"))
+    // Its history can have such lines too, but below them is then its empty input.
+    screen.lines().lastOrNull { '❯' in it }?.let(CLAUDE_OPTION::containsMatchIn) == true -> listOf("Enter" to listOf("enter"), "Deny" to listOf("esc"))
     else -> emptyList()
 }
 
@@ -315,8 +316,7 @@ fun AgentScreen(
     }
 
     fun press(key: String) {
-        if (showLive && keyboard?.press(key) == true) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        else act { sendKeys(paneId, listOf(key)) }
+        act { if (showLive) check(keyboard?.pressBeside(key) == true) { "The terminal is not connected" } else sendKeys(paneId, listOf(key)) }
     }
 
     fun asksPassword() = agent == null && asksForPassword(live?.screen?.value?.text ?: if (backend.ansi) Ansi.parse(output).text else output)
@@ -332,7 +332,7 @@ fun AgentScreen(
         scope.launch {
             val result = runCatching {
                 // herdr-core holds back a message for a blocked agent. Here the user sees what it answers.
-                if (direct) check((if (hidden != null) live.type(text) else live.paste(text)) && live.press("enter")) { "The terminal is not connected." }
+                if (direct) live.submit(text, secret = hidden != null)
                 else submit(paneId, text)
             }
             sending = false
@@ -548,7 +548,10 @@ fun AgentScreen(
                     message = agent?.waitingFor,
                     answers = if (shown.isBlank()) emptyList() else answers,
                     excerpt = if (showChat && answers.isNotEmpty()) shown.lines().filter { it.isNotBlank() }.takeLast(10).joinToString("\n") else null,
-                    onKeys = { keys -> keys.forEach(::press) },
+                    onKeys = { keys ->
+                        keyboard?.ctrl = false
+                        keys.forEach(::press)
+                    },
                     // Not before the screen was read: an answer could take the button's place under the finger.
                     onOpenTerminal = { mode = 1 }.takeIf { showChat && shown.isNotBlank() },
                 )
