@@ -125,9 +125,9 @@ class CoreBackendTest {
     @Test fun theReasonAnAgentIsBlockedIsKeptOnlyWhileItIsBlocked() {
         fun waitingFor(state: String) = CoreTopology().join(listOf(buildJsonObject {
             terminals.last().forEach { (k,v) -> put(k,v) }
-            putJsonObject("status") { put("app","claude-code"); put("kind","permission"); put("msg","apod broker: tag"); put("state",state) }
+            putJsonObject("status") { put("app","claude-code"); put("kind","permission"); put("msg","git push waits for an approval"); put("state",state) }
         }), emptyMap()).agents.single().waitingFor
-        assertEquals("apod broker: tag", waitingFor("blocked"))
+        assertEquals("git push waits for an approval", waitingFor("blocked"))
         assertNull(waitingFor("working"))
     }
 

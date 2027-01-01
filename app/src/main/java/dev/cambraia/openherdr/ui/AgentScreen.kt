@@ -164,19 +164,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val CLAUDE_OPTION = Regex("""^[\s│]*❯ \d+\. """, RegexOption.MULTILINE)
+
 /**
  * The keys that answer a waiting prompt, the main one first. Claude Code's permission prompt ignores `y` and `n`:
- * Enter takes the selected option, which starts on Yes, and Esc denies.
- *
- * apod runs agents in containers and marks Claude's terminal as blocked while its own broker waits for an approval.
- * No key there answers it, and Esc would only interrupt Claude, so there are none: `apod broker ui` answers it, which
- * reports its own status from the terminal it runs in.
+ * Enter takes the selected option, which starts on Yes, and Esc denies. Without that prompt on its [screen] something
+ * else holds Claude up, and Esc would only interrupt it, so there are none.
  */
-internal fun promptAnswers(agent: Agent?): List<Pair<String, List<String>>> = when {
-    agent?.agent == "apod-broker" -> listOf("Allow once" to listOf("a"), "Deny" to listOf("d"))
-    agent?.waitingFor?.startsWith("apod broker: ") == true -> emptyList()
-    agent?.let(TranscriptLocator::format) == TranscriptFormat.Claude -> listOf("Enter" to listOf("enter"), "Deny" to listOf("esc"))
-    else -> listOf("y" to listOf("y"), "n" to listOf("n"), "Enter" to listOf("enter"))
+internal fun promptAnswers(agent: Agent?, screen: String): List<Pair<String, List<String>>> = when {
+    agent?.let(TranscriptLocator::format) != TranscriptFormat.Claude -> listOf("y" to listOf("y"), "n" to listOf("n"), "Enter" to listOf("enter"))
+    CLAUDE_OPTION.containsMatchIn(screen.trimEnd().lines().takeLast(30).joinToString("\n")) -> listOf("Enter" to listOf("enter"), "Deny" to listOf("esc"))
+    else -> emptyList()
 }
 
 internal sealed interface ChatState {
@@ -443,6 +441,8 @@ fun AgentScreen(
         if (!online || showLive || showChat && !blocked) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
+                // What an earlier prompt left here must not pass for this one.
+                if (showChat) output = ""
                 while (true) {
                     reload(presentationRead = true)
                     delay(1_500)
@@ -541,12 +541,16 @@ fun AgentScreen(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
-                val answers = promptAnswers(agent)
+                val shown = if (showLive) live.screen.collectAsStateWithLifecycle().value?.text.orEmpty() else output
+                val answers = remember(agent, shown) { promptAnswers(agent, if (showLive || !backend.ansi) shown else Ansi.parse(shown).text) }
                 PromptBanner(
                     online = online,
-                    answers = answers,
-                    excerpt = if (answers.isEmpty()) agent?.waitingFor else if (showChat) output.lines().filter { it.isNotBlank() }.takeLast(10).joinToString("\n") else null,
+                    message = agent?.waitingFor,
+                    answers = if (shown.isBlank()) emptyList() else answers,
+                    excerpt = if (showChat && answers.isNotEmpty()) shown.lines().filter { it.isNotBlank() }.takeLast(10).joinToString("\n") else null,
                     onKeys = { keys -> keys.forEach(::press) },
+                    // Not before the screen was read: an answer could take the button's place under the finger.
+                    onOpenTerminal = { mode = 1 }.takeIf { showChat && shown.isNotBlank() },
                 )
             }
 
@@ -1028,7 +1032,14 @@ private fun TerminalView(output: String, ansi: Boolean, claude: Boolean, sent: I
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PromptBanner(online: Boolean, answers: List<Pair<String, List<String>>>, excerpt: String?, onKeys: (List<String>) -> Unit) {
+private fun PromptBanner(
+    online: Boolean,
+    message: String?,
+    answers: List<Pair<String, List<String>>>,
+    excerpt: String?,
+    onKeys: (List<String>) -> Unit,
+    onOpenTerminal: (() -> Unit)?,
+) {
     Panel(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = MaterialTheme.colorScheme.errorContainer,
@@ -1038,6 +1049,7 @@ private fun PromptBanner(online: Boolean, answers: List<Pair<String, List<String
                 Dot(Graphite.needsYou, 5.dp)
                 Text("Waiting for your answer", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 6.dp))
             }
+            if (message != null) Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
             if (!excerpt.isNullOrBlank()) {
                 Box(
                     Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(max = 180.dp)
@@ -1046,7 +1058,7 @@ private fun PromptBanner(online: Boolean, answers: List<Pair<String, List<String
                 ) { TerminalText(excerpt) }
             }
             if (answers.isEmpty()) {
-                Text("Answer in the terminal running apod broker ui.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
+                if (onOpenTerminal != null) FilledTonalButton(onClick = onOpenTerminal, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 12.dp)) { Text("Open terminal") }
             } else Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 answers.forEachIndexed { index, (label, keys) ->
                     val send = { onKeys(keys) }
