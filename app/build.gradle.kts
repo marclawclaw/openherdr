@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.marclaw.openherdr"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         // sherpa-onnx's native libraries are most of the APK, so it holds only those for phones.
         // -PwithX86 adds the ones for Intel devices, which most emulators are.
         ndk {
