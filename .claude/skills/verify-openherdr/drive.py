@@ -554,10 +554,11 @@ def reveal(label, partial=False):
             nodes = screen()
             found = matches(nodes, label, exact=not partial)
             view = next((n for n in nodes if n.scrollable and n.bottom - n.top > 200), None)
-            # The lowest part of a list lies under the floating tab bar.
-            if found and (not view or view.top < found[0].centre[1] < view.bottom - min(260, (view.bottom - view.top) // 4)):
+            ended = listing(nodes) == before
+            # The lowest part of a list lies under the floating tab bar. What is still there at the end cannot go higher.
+            if found and (not view or ended or view.top < found[0].centre[1] < view.bottom - min(260, (view.bottom - view.top) // 4)):
                 return say(f"in view: '{label}'")
-            if not view or listing(nodes) == before:
+            if not view or ended:
                 break
             before = listing(nodes)
             x, middle = view.centre
@@ -745,14 +746,13 @@ def open_app():
 
 
 def cmd_connect(_):
-    """The first-run path of a user, by taps and typing: authorize the key, add the server, trust it."""
+    """The first-run path of a user, by taps and typing: open Add server, authorize the key on it, fill in the form, trust the server."""
     fx = fixture()
-    tap("Settings")
-    tap("Device key")
-    cmd_authorize(None)
-    tap("Back")
     tap("Servers")
     tap("Add server", nth=0)
+    cmd_authorize(None)
+    # The key line pushes the last fields off the screen. This leaves all of them in view.
+    reveal("herdr session (optional)")
     fill([("Name", SERVER), ("Host", HOST), ("SSH port", str(RUN["port"])), ("User", getpass.getuser()),
           ("herdr session (optional)", SESSION)])
     # The socket goes in by hand because the app's own search ends at /run/user/<uid>, your real desktop core.
@@ -777,7 +777,7 @@ def cmd_authorize(_):
     def key(nodes):
         shown = [n.label for n in nodes if "ecdsa-sha2-nistp256 " in n.label]
         if not shown:
-            raise Problem("no public key on screen; open Settings > Device key first")
+            raise Problem("no public key on screen; open Servers > Add server or Settings > Device key first")
         return shown[0]
 
     line = settle(key)
@@ -912,7 +912,7 @@ def parser():
     add("record", lambda a: record_start() if a.action == "start" else record_stop(a.name or "video"), "record the screen",
         (["action"], {"choices": ["start", "stop"]}), (["name"], {"nargs": "?"}))
     add("notifications", cmd_notifications, "list the app's notifications")
-    add("authorize", cmd_authorize, "let the key shown on the Device key screen sign in to the fixture")
+    add("authorize", cmd_authorize, "let the key shown on the Add server or Device key screen sign in to the fixture")
     add("logs", cmd_logs, "crashes, then the app's warnings")
     add("herdr", passthrough(lambda *a, **k: fixture().herdr(*a, **k)), "run the herdr CLI in the fixture",
         (["args"], {"nargs": argparse.REMAINDER}))
