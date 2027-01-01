@@ -9,18 +9,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,14 +38,16 @@ data class SettingsInfo(
     val version: String,
 )
 
-/** Settings tab: device key, shortcut buttons, voice dictation and what the app does (and does not) do. */
+/** Settings tab: device key, the density of the workspaces list, shortcut buttons, voice dictation and what the app does (and does not) do. */
 @Composable
 fun SettingsTab(
     info: SettingsInfo,
+    compact: Boolean,
     shortcuts: List<Shortcut>,
     model: ModelState,
     bottomInset: Dp,
     onDeviceKey: () -> Unit,
+    onCompact: (Boolean) -> Unit,
     onShortcuts: () -> Unit,
     onDownloadModel: () -> Unit,
     onCancelDownload: () -> Unit,
@@ -62,6 +67,23 @@ fun SettingsTab(
                     fontFamily = Mono, fontSize = 12.sp, color = Graphite.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 info.keyProtection?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Graphite.faint) }
+            }
+        }
+
+        item { SectionLabel("Display") }
+        item {
+            Panel(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.toggleable(compact, role = Role.Switch, onValueChange = onCompact).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Leading(Glyphs.DensitySmall)
+                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        Text("Compact list", style = MaterialTheme.typography.titleMedium)
+                        Text("Lower cards and names, so that more workspaces fit.", style = MaterialTheme.typography.bodySmall, color = Graphite.muted)
+                    }
+                    Switch(checked = compact, onCheckedChange = null)
+                }
             }
         }
 

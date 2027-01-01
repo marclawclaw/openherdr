@@ -158,7 +158,6 @@ private fun ScreenContent(
                     filter = nav.filter,
                     onFilter = { nav.filter = it },
                     compact = store.compact,
-                    onCompact = app.store::setCompact,
                 )
                 Tab.Servers -> ServersTab(
                     profiles = store.profiles,
@@ -182,6 +181,8 @@ private fun ScreenContent(
                     val model by app.modelSetup.state.collectAsStateWithLifecycle()
                     SettingsTab(
                         info = info,
+                        compact = store.compact,
+                        onCompact = app.store::setCompact,
                         shortcuts = store.shortcuts,
                         model = model,
                         bottomInset = TabBarClearance,
