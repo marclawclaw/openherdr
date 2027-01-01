@@ -887,7 +887,7 @@ private fun ToolCard(tool: ChatItem.Tool) {
                 when {
                     !tool.finished -> LoadingIndicator(Modifier.size(20.dp))
                     tool.failed -> Dot(Graphite.needsYou, 5.dp)
-                    else -> Dot(Graphite.done, 5.dp)
+                    else -> Dot(Graphite.good, 5.dp)
                 }
             }
             Text(tool.name, style = MaterialTheme.typography.labelLarge, color = Graphite.text, modifier = Modifier.padding(start = 10.dp))
@@ -926,7 +926,7 @@ private fun QuestionCard(item: ChatItem.Question, sending: Boolean, online: Bool
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Dot(if (pending) Graphite.needsYou else if (item.failed) Graphite.faint else Graphite.done, 5.dp)
+                Dot(if (pending) Graphite.needsYou else if (item.failed) Graphite.faint else Graphite.good, 5.dp)
                 Text(
                     when {
                         pending -> "Question for you"

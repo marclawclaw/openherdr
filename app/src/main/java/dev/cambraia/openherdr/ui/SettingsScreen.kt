@@ -105,11 +105,11 @@ fun SettingsTab(
                     Column(Modifier.weight(1f).padding(start = 14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Dictation", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            Dot(if (model == ModelState.Installed) Graphite.done else Graphite.faint, 5.dp)
+                            Dot(if (model == ModelState.Installed) Graphite.good else Graphite.faint, 5.dp)
                             Text(
                                 model.label(),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (model == ModelState.Installed) Graphite.done else Graphite.muted,
+                                color = if (model == ModelState.Installed) Graphite.good else Graphite.muted,
                             )
                         }
                         Text(

@@ -124,7 +124,8 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
   Herdr and herdr-core differ on others (core refuses `!`, herdr refuses `home`), so try a key on both before offering it.
 - Material 3 is pinned to 1.5.0-beta01 above the Compose BOM for the Expressive APIs (`MaterialShapes`,
   `LoadingIndicator`, button `shapes`). In 1.5, `RoundedPolygon.toShape()` is `@Composable`; do not wrap it in `remember`.
-- Visual identity "Graphite" (`ui/Theme.kt`): always dark, near-white primary, color only for agent status. The
+- Visual identity "Graphite" (`ui/Theme.kt`): always dark, near-white primary, color only for agent status,
+  in the colors of Herdr desktop's dark theme. Green (`good`) is no status: it marks what works, such as a live link. The
   neutrals are one OKLCH hue (270) at chroma 0.006, stepped in lightness only (page L 0.205, each surface ~0.035
   lighter); every text color keeps WCAG AA (4.5:1) on the surfaces it sits on. Derive new steps in OKLCH, not by eye.
 - Home hierarchy: tabs are the prominent sections, the workspace is a quiet label above them; both fold. A linked
