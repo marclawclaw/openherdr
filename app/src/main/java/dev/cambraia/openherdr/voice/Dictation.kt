@@ -31,28 +31,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
 
-/** NVIDIA Parakeet TDT 0.6B v3 (int8, sherpa-onnx export): 25 European languages, punctuation, on device. */
-class SpeechModel(val dir: File) {
-    val encoder = File(dir, "encoder.int8.onnx")
-    val decoder = File(dir, "decoder.int8.onnx")
-    val joiner = File(dir, "joiner.int8.onnx")
-    val tokens = File(dir, "tokens.txt")
-
-    val installed: Boolean
-        get() = listOf(encoder, decoder, joiner, tokens).all { it.isFile && it.length() > 0 }
-
-    companion object {
-        const val NAME = "parakeet-tdt-0.6b-v3-int8"
-
-        /** Where `adb push` can put the model without root: the app's external files directory. */
-        fun locate(context: Context): SpeechModel {
-            val candidates = listOfNotNull(context.getExternalFilesDir(null), context.filesDir)
-                .map { SpeechModel(File(it, "models/$NAME")) }
-            return candidates.firstOrNull { it.installed } ?: candidates.first()
-        }
-    }
-}
-
 sealed interface DictationState {
     data object Unavailable : DictationState
     data object Idle : DictationState
@@ -72,7 +50,7 @@ sealed interface DictationState {
  * file, so the take survives the app being killed; [pause] and [resume] extend the same take;
  * [finish] recognizes it with Parakeet in pieces and hands the text to [onText]. A take that
  * cannot be recognized stays on disk as [DictationState.Failed] until the user retries, exports
- * or discards it. Nothing leaves the phone. The recognizer (~700 MB of RAM) loads while the user
+ * or discards it. Nothing leaves the phone. The recognizer (hundreds of MB of RAM) loads while the user
  * is still speaking and is dropped by [release] when the UI is hidden.
  */
 class Dictation(private val context: Context, private val scope: CoroutineScope) {
@@ -290,6 +268,7 @@ class Dictation(private val context: Context, private val scope: CoroutineScope)
                     ),
                     tokens = model.tokens.path,
                     modelType = "nemo_transducer",
+                    provider = model.provider,
                     numThreads = 4,
                 ),
                 decodingMethod = "greedy_search",

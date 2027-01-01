@@ -34,9 +34,10 @@ The fixture then holds:
 - [Terminal view](./terminal.md): read a pane, run a command, send keys, interrupt.
 - [Shortcut buttons](./shortcuts.md): choose the keys in the row above the message field.
 - [Herdr desktop](./desktop.md): the same for terminals of herdr-core.
+- [Voice model](./voice.md): download and install the speech model, and turn a recording into text.
 
-Dictation is not mapped. It needs a 490 MB speech model and a microphone, and the emulator starts without audio.
-Attachments are not mapped either: the emulator image may have no photo or file picker.
+Speaking into the microphone is not mapped, because the emulator starts without audio. Attachments are not mapped
+either: the emulator image may have no photo or file picker.
 
 ## Adding a feature
 

@@ -17,6 +17,7 @@ profileinstaller = "1.4.1"
 backdrop = "2.0.1"
 kyantShapes = "1.2.1"
 markdown = "0.46.0"
+commonsCompress = "1.28.0"
 junit = "4.13.2"
 
 [libraries]
@@ -40,6 +41,7 @@ profileinstaller = { module = "androidx.profileinstaller:profileinstaller", vers
 backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
 kyant-shapes = { module = "io.github.kyant0:shapes", version.ref = "kyantShapes" }
 markdown-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdown" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

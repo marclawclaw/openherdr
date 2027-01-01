@@ -42,7 +42,6 @@ import dev.cambraia.openherdr.data.DeviceKey
 import dev.cambraia.openherdr.data.ServerProfile
 import dev.cambraia.openherdr.data.SessionFilter
 import dev.cambraia.openherdr.protocol.AgentStatus
-import dev.cambraia.openherdr.voice.SpeechModel
 import dev.cambraia.openherdr.ui.DeviceKeyInfo
 import dev.cambraia.openherdr.ui.DeviceKeyScreen
 import dev.cambraia.openherdr.ui.NavViewModel
@@ -65,6 +64,11 @@ class MainActivity : ComponentActivity() {
         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         handle(intent)
         setContent { OpenHerdrTheme { Root(nav) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.modelSetup.resume()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -164,23 +168,27 @@ private fun ScreenContent(
                     onEdit = { nav.push(Screen.Editor(it?.id)) },
                 )
                 Tab.Settings -> {
-                    var info by remember { mutableStateOf(SettingsInfo(null, null, false, "", BuildConfig.VERSION_NAME)) }
+                    var info by remember { mutableStateOf(SettingsInfo(null, null, BuildConfig.VERSION_NAME)) }
                     LaunchedEffect(Unit) {
                         info = withContext(Dispatchers.Default) {
                             val identity = app.deviceKey.identity()
-                            val model = SpeechModel.locate(app)
                             SettingsInfo(
                                 keyFingerprint = identity.fingerprint,
                                 keyProtection = app.deviceKey.protection().label(),
-                                voiceInstalled = model.installed,
-                                voicePath = model.dir.path,
                                 version = BuildConfig.VERSION_NAME,
                             )
                         }
                     }
+                    val model by app.modelSetup.state.collectAsStateWithLifecycle()
                     SettingsTab(
-                        info, store.shortcuts, bottomInset = TabBarClearance,
-                        onDeviceKey = { nav.push(Screen.DeviceKey) }, onShortcuts = { nav.push(Screen.Shortcuts) },
+                        info = info,
+                        shortcuts = store.shortcuts,
+                        model = model,
+                        bottomInset = TabBarClearance,
+                        onDeviceKey = { nav.push(Screen.DeviceKey) },
+                        onShortcuts = { nav.push(Screen.Shortcuts) },
+                        onDownloadModel = app.modelSetup::download,
+                        onCancelDownload = app.modelSetup::cancel,
                     )
                 }
             }
@@ -234,6 +242,7 @@ private fun ScreenContent(
                 onSeen = { app.connections.markSeen(screen.paneId, it) },
                 upload = { name, bytes -> app.connections.upload(screen.paneId, name, bytes) },
                 dictation = app.dictation,
+                modelSetup = app.modelSetup,
                 drafts = app.drafts,
                 draftKey = screen.paneId,
                 shortcuts = store.shortcuts,

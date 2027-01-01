@@ -305,7 +305,7 @@ class Emulator:
             "AvdId=verify", f"abi.type={abi}", f"hw.cpu.arch={abi.split('-')[0]}", "hw.cpu.ncore=4", "hw.ramSize=3072",
             "hw.lcd.width=720", "hw.lcd.height=1488", "hw.lcd.density=320", "hw.keyboard=yes", "hw.gpu.enabled=yes",
             "hw.audioInput=no", "hw.audioOutput=no", "hw.camera.back=none", "hw.camera.front=none",
-            "disk.dataPartition.size=2G", f"image.sysdir.1={image.relative_to(sdk())}/", f"tag.id={tag}", ""]))
+            "disk.dataPartition.size=6G", f"image.sysdir.1={image.relative_to(sdk())}/", f"tag.id={tag}", ""]))
         env = {**os.environ, "ANDROID_AVD_HOME": str(self.avds), "ANDROID_HOME": str(sdk()), "ANDROID_SDK_ROOT": str(sdk())}
         speed = ["-accel", "on", "-gpu", "swiftshader_indirect"]
         if not os.access("/dev/kvm", os.W_OK):

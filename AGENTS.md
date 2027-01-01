@@ -27,10 +27,14 @@ the one in the README. The key cannot be replaced: losing it ends updates for in
 
 ### Speech model (dictation)
 
-Parakeet TDT 0.6B v3 int8 (`sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2` from the sherpa-onnx `asr-models`
-release, ~490 MB) is not bundled. Open the app once, then push `encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx
-tokens.txt` to `/sdcard/Android/data/io.github.marclaw.openherdr/files/models/parakeet-tdt-0.6b-v3-int8/`. Directories
-created by `adb` are `drwxrws---` owned by `shell`, which the app cannot enter: `chmod 771` them afterwards.
+Parakeet TDT 0.6B v3 int8 is not bundled. Settings > Voice downloads it (490 MB) from the sherpa-onnx `asr-models`
+release. That release can change under the same URL: on 2026-12-25 the encoder's weights moved to a file of their own.
+So `ModelArchive.Parakeet` pins the size and SHA-256 of each file. When upstream changes a file, the download ends with
+"The published model changed", and the fix is new pins here in a new version of the app.
+
+To skip the download on a test phone, open the app once, then push all six files that `ModelArchive.Parakeet` lists to
+`/sdcard/Android/data/io.github.marclaw.openherdr/files/models/parakeet-tdt-0.6b-v3-int8/`. Directories created by
+`adb` are `drwxrws---` owned by `shell`, which the app cannot enter: `chmod 771` them afterwards.
 
 ### Integration tests (real sshd, TUI and herdr-core)
 
@@ -90,6 +94,8 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
   into ~30 s pieces (`AudioSegments.split`) for the sherpa-onnx `OfflineRecognizer` (`nemo_transducer`). A take that
   fails stays on disk as `Failed` (retry, save as WAV, discard); audio is deleted only after its text was delivered.
   The recognizer loads while the user speaks and is released on `TRIM_MEMORY_UI_HIDDEN`.
+  `ModelSetup` downloads the model with Android's DownloadManager and unpacks it into `filesDir/models`. It stores no
+  state of its own: it reads the installed files and Android's list of downloads, so it continues after the app was closed.
 - `data/Drafts` — one unsent prompt per scoped pane ID in SharedPreferences. Dictation appends to it; it is
   cleared only after the server accepted the send. Attachments are uploaded over SFTP to `/tmp/openherdr-<user>/`
   (0700, files 0600) and referenced in the draft by path. Machine-qualified core terminals use `terminal.put` on their destination.
@@ -107,7 +113,8 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
 - Claude Code records a prompt typed mid-turn only as `attachment.type = "queued_command"` (`origin.kind = "human"`),
   never as a `user` line; `ChatLog` shows those and skips `task-notification` ones.
 - `pane.agent_status_changed` needs a `pane_id`, so the subscription is reopened when the pane set changes.
-- Never add server-side components, OTA updates, telemetry or cloud services. Never weaken host key checks.
+- Never add server-side components, OTA updates, telemetry or cloud services. The one request outside SSH is the speech
+  model's download, which only the user starts. Never weaken host key checks.
 - Key names for `pane.send_keys`: `enter esc tab shift+tab up down left right backspace ctrl+c` (no `pageup`).
   `data/Shortcut.kt` holds the ones a user can put in the shortcut row. Herdr and herdr-core differ on others (core
   refuses `!`, herdr refuses `home`), so try a key on both before offering it.
