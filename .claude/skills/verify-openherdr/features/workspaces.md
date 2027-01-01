@@ -12,6 +12,7 @@ can open, create, rename and close these from the phone, and the computer keeps 
 - `board-compact` lowers every card, name and count so that more fit, and stays that way after a restart.
 - `board-filter` shows only the sessions that match what the person types, in every field or in the one they choose.
 - `board-status` shows only the agents that need the person, work or are done, by tapping those counts.
+- `session-unread` makes a finished session blue again, as Done, until it is opened or the agent works again.
 - `board-worktree` puts a git worktree's workspace under its main checkout.
 - `workspace-create`, `tab-create`, `pane-create` start a shell or a command.
 - `workspace-rename`, `tab-rename`, `pane-rename` change a name.
@@ -24,7 +25,7 @@ can open, create, rename and close these from the phone, and the computer keeps 
 - New workspace: the plus button at the top.
 - New tab, rename, close: the three dots beside the workspace, "Workspace demo actions".
 - New pane, rename, close: the three dots beside the tab, "Tab Tab 1 actions".
-- Rename or close one pane: open it, then "Pane actions".
+- Rename or close one pane, or mark its session as unread: open it, then "Pane actions".
 
 ## Driving it with drive
 
@@ -57,6 +58,11 @@ Preconditions:
   the plain shells stay away. A second tap turns a status off. Several can be on, and they combine with the text.
 - **Worktree.** `drive sh "cd demo && git init -q . && git -c user.name=a -c user.email=a@example.com commit -q --allow-empty -m a"`,
   then `drive herdr worktree create --workspace w1 --branch fix-login --no-focus`. `fix-login` appears under `demo`, further in.
+- **Mark as unread.** `drive tap claude`, `drive tap "Pane actions"`, `drive tap "Mark as unread"`. The board comes back with
+  `claude` as Done, in blue, and `drive notifications` has no new one. The mark is still there after the app is closed and
+  opened. Open `claude` and go back: it is Idle. Mark it once more, then `drive herdr pane send-text w1:p1 hello` and
+  `drive herdr pane send-keys w1:p1 enter`: it turns Working. A plain shell has no such action. For a terminal of Herdr
+  desktop, `drive core get t1` shows `herdr.seen` one below `turn`.
 - **Needs you.** `drive herdr pane send-text w1:p1 approve` and `drive herdr pane send-keys w1:p1 enter`. "Needs you" appears with
   the agent below it.
 - **Proof.** Shots of the board before and after, and `drive herdr workspace list` for each change.

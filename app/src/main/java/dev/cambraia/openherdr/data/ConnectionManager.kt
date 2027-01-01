@@ -124,6 +124,7 @@ class ConnectionManager(
     private val scope: CoroutineScope,
     private val connector: Connector,
     private val pins: PinStore,
+    private val unread: UnreadStore,
     private val onAlerts: (ServerProfile, List<AgentAlert>) -> Unit,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val pollMillis: Long = 30_000,
@@ -211,6 +212,24 @@ class ConnectionManager(
         val (current, raw) = route(paneId, "pane")
         (current.backend as? CoreBackend)?.markSeen(raw, visibleTurn)
         current.refresh.trySend(Unit)
+    }
+
+    suspend fun markUnread(paneId: String) {
+        val (current, raw) = route(paneId, "pane")
+        val backend = current.backend
+        if (backend is CoreBackend) backend.markUnread(raw)
+        else {
+            val agent = snapshot.value.agents.firstOrNull { it.paneId == paneId } ?: throw IOException("This session has ended")
+            withContext(io) { unread.updateUnread { it + (paneId to agent.stateChangeSeq) } }
+        }
+        current.refresh.trySend(Unit)
+    }
+
+    /** Opening a session reads it. Core terminals have [markSeen] for that, which knows what was on screen. */
+    suspend fun clearUnread(paneId: String) {
+        if (paneId !in unread.unread) return
+        withContext(io) { unread.updateUnread { it - paneId } }
+        runCatching { route(paneId, "pane") }.getOrNull()?.first?.refresh?.trySend(Unit)
     }
 
     private fun Active.tui() = (backend as? TuiBackend)?.client ?: throw IOException("Layout action unavailable on core")
@@ -439,7 +458,9 @@ class ConnectionManager(
                     }
                     val current = Active(backend, link)
                     watch(current) { raw, previous ->
-                        val next = raw.qualified(backend.id)
+                        val listed = raw.qualified(backend.id)
+                        withContext(io) { unread.updateUnread { listed.liveUnread(backend.id, it) } }
+                        val next = listed.withUnread(unread.unread)
                         synchronized(this@ConnectionManager) {
                             if (generation == token) {
                                 current.snapshot = next
@@ -464,7 +485,7 @@ class ConnectionManager(
         }
     }
 
-    private suspend fun watch(current: Active, publish: (Snapshot, List<Agent>?) -> List<Agent>): Unit = coroutineScope {
+    private suspend fun watch(current: Active, publish: suspend (Snapshot, List<Agent>?) -> List<Agent>): Unit = coroutineScope {
         val backend = current.backend
         val subscription = MutableStateFlow<Set<String>?>(if (backend is CoreBackend) emptySet() else null)
         launch {

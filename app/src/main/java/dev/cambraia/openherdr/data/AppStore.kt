@@ -59,10 +59,12 @@ data class StoreState(
     /** Whether the workspaces board uses its low rows. */
     val compact: Boolean = false,
     val shortcuts: List<Shortcut> = Shortcut.Default,
+    /** See [UnreadStore]. */
+    val unread: Map<String, Long> = emptyMap(),
 )
 
-/** Profiles, host key pins, the board's density and the shortcut row, persisted atomically as one small JSON file. */
-class AppStore(dir: File) : PinStore {
+/** Profiles, host key pins, the board's density, the shortcut row and unread marks, persisted atomically as one small JSON file. */
+class AppStore(dir: File) : PinStore, UnreadStore {
     private val file = AtomicFile(File(dir, "openherdr-state.json"))
     private val json = Json { ignoreUnknownKeys = true }
     private val current = MutableStateFlow(load())
@@ -80,6 +82,14 @@ class AppStore(dir: File) : PinStore {
     fun setCompact(compact: Boolean) = mutate { it.copy(compact = compact) }
 
     fun setShortcuts(row: List<Shortcut>) = mutate { s -> s.copy(shortcuts = row.distinct()) }
+
+    override val unread: Map<String, Long> get() = current.value.unread
+
+    @Synchronized
+    override fun updateUnread(change: (Map<String, Long>) -> Map<String, Long>) {
+        val next = change(unread)
+        if (next != unread) mutate { it.copy(unread = next) }
+    }
 
     override fun get(hostId: String): HostKeyPin? = current.value.pins[hostId]
 

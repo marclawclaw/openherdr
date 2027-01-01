@@ -96,6 +96,13 @@ internal class CoreBackend(override val id: BackendId, val client: CoreClient, f
         if (turn == visibleTurn && t["status"] is JsonObject && (seen == null || turn > seen))
             client.label(address, "herdr.seen", turn.toString())
     }
+
+    /** Herdr desktop reads the same label, so the terminal turns unread there too. */
+    suspend fun markUnread(address: String) {
+        val turn = client.get(address).string("turn")?.toLongOrNull() ?: 0
+        if (turn < 1) throw java.io.IOException("This session has not finished anything yet")
+        client.label(address, "herdr.seen", (turn - 1).toString())
+    }
 }
 
 /** Machine-local desktop layout and the core's independent, authoritative live-terminal list. */

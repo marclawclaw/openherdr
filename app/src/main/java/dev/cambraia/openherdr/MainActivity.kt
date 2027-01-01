@@ -228,6 +228,7 @@ private fun ScreenContent(
                     val old = "${backend.profile}/$raw"
                     app.dictation.migrateDestination(old, screen.paneId)
                     app.drafts.migrate(old, screen.paneId)
+                    app.connections.clearUnread(screen.paneId)
                 }
             }
             AgentScreen(
@@ -240,6 +241,7 @@ private fun ScreenContent(
                 tuiConnection = snapshot.tuiConnection,
                 turn = snapshot.turns[screen.paneId],
                 onSeen = { app.connections.markSeen(screen.paneId, it) },
+                onMarkUnread = { app.connections.markUnread(screen.paneId) },
                 upload = { name, bytes -> app.connections.upload(screen.paneId, name, bytes) },
                 dictation = app.dictation,
                 modelSetup = app.modelSetup,

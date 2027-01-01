@@ -78,7 +78,9 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
   and reconnects independently on one pinned SSH transport. IDs include profile, backend, instance and object type.
   `CoreTopology` joins live terminal addresses to machine-local `herdr-app` layout documents, keeps unmatched
   terminals under Unplaced, and derives attention from the program report, turn and shared `herdr.seen`.
-  Only a fresh terminal-view read of the displayed core turn can advance seen. Core shell creation
+  Only a fresh terminal-view read of the displayed core turn can advance seen. "Mark as unread" sets it one turn back,
+  which Herdr desktop shows too. Herdr TUI has no request for that, so its marks stay on the phone (`UnreadStore`) until
+  the agent's next state change or until the session is opened in the app. Core shell creation
   labels the request so a lost reply can be reconciled before another create. The desktop adopts labeled terminals into unnamed spaces and tabs when its window is open.
   OpenHerdr only reads the desktop document. Pending creates survive phone process loss and are checked by request ID on the original backend.
   Core also supports confirmed terminal kills. Group rename, group close, directional splits and ANSI are TUI capabilities.
