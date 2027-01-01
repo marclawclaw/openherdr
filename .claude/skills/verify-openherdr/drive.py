@@ -529,7 +529,7 @@ def type_text(text):
 
     def arrived(nodes):
         # A field with hidden text shows dots.
-        if not any(n.field and n.focused and (text in n.label or n.label == "•" * len(text)) for n in nodes):
+        if not any(n.field and n.focused and (text in n.label or "•" * len(text) in n.label) for n in nodes):
             raise Unusable(f"'{text}' is not in a focused text field; tap one first")
 
     settle(arrived)
