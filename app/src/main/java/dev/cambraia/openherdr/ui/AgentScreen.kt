@@ -256,10 +256,8 @@ fun AgentScreen(
     val latestTurn by rememberUpdatedState(turn)
     var chat by remember(paneId, agent?.session) { mutableStateOf<ChatState>(ChatState.Loading) }
     // The draft lives outside the screen: it outlasts navigation, a lost link and the process.
-    val draft = drafts[draftKey]
-    var messageOpen by rememberSaveable(paneId) { mutableStateOf(draft.isNotBlank()) }
-    // Hidden text for a password: null when off. Only ever in memory, so unlike a draft it is never written to disk.
-    var secret by remember(paneId) { mutableStateOf<String?>(null) }
+    val field = remember(drafts, draftKey) { PromptField(drafts, draftKey) }
+    var messageOpen by rememberSaveable(paneId) { mutableStateOf(field.text.isNotBlank()) }
     var expanded by rememberSaveable(paneId) { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var sent by remember { mutableIntStateOf(0) }
@@ -337,7 +335,7 @@ fun AgentScreen(
         if (!online || text.isEmpty() || sending) return
         sending = true
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        val typed = secret != null
+        val typed = !field.saved
         scope.launch {
             val result = runCatching {
                 // herdr-core holds back a message for a blocked agent. Here the user sees what it answers.
@@ -360,13 +358,10 @@ fun AgentScreen(
 
     // The draft is cleared only once the server took it, so a dead link never eats a prompt.
     fun send() {
-        val hidden = secret
         // Spaces can be part of a password.
-        val text = hidden ?: draft.trim()
-        submitText(text, kept = if (hidden == null) "Your draft is saved." else "") {
-            // Still hidden while the prompt shows, as it may ask again.
-            if (hidden != null) secret = if (asksPassword()) "" else null
-            else if (drafts[draftKey].trim() == text) drafts[draftKey] = ""
+        val text = if (field.saved) field.text.trim() else field.text
+        submitText(text, kept = if (field.saved) "Your draft is saved." else "") {
+            field.sent(text, askedAgain = asksPassword())
             expanded = false
         }
     }
@@ -374,12 +369,9 @@ fun AgentScreen(
     fun use(shortcut: Shortcut) {
         when (shortcut) {
             is Shortcut.Key -> if (shortcut.interrupts) confirmInterrupt = true else press(shortcut.key)
-            is Shortcut.Text -> {
-                val hidden = secret
-                if (!shortcut.send) messageOpen = true
-                if (shortcut.send) submitText(shortcut.text)
-                else if (hidden != null) secret = hidden + shortcut.text
-                else drafts[draftKey] = Drafts.insert(drafts[draftKey], shortcut.text)
+            is Shortcut.Text -> if (shortcut.send) submitText(shortcut.text) else {
+                messageOpen = true
+                field.insert(shortcut.text)
             }
         }
     }
@@ -425,7 +417,7 @@ fun AgentScreen(
     // A long dictation lands in the big editor, ready to be reviewed.
     var transcribing by remember { mutableStateOf(false) }
     LaunchedEffect(voice) {
-        if (transcribing && voice == DictationState.Idle && draft.length > 160) expanded = true
+        if (transcribing && voice == DictationState.Idle && field.text.length > 160) expanded = true
         transcribing = voice is DictationState.Transcribing
     }
 
@@ -486,12 +478,10 @@ fun AgentScreen(
     }
     LaunchedEffect(revision) { if (!showChat || blocked) reload() }
 
-    // A password prompt turns hidden text on, and its end turns it off unless something is typed.
     val asked = if (live == null) remember(output, agent == null) { asksPassword() }
         else remember(live, agent == null) { live.screen.map { asksPassword() }.distinctUntilChanged() }.collectAsStateWithLifecycle(false).value
-    LaunchedEffect(asked) { if (asked) secret = secret ?: "" else if (secret?.isEmpty() == true) secret = null }
-    // A password is never left in the box for an agent.
-    LaunchedEffect(agent == null) { if (agent != null) secret = null }
+    LaunchedEffect(asked) { field.passwordAsked(asked) }
+    LaunchedEffect(agent == null) { if (agent != null) field.discardUnsaved() }
 
     // Conversation: located from the session herdr reports, then followed as the file grows.
     val session = agent?.session
@@ -611,10 +601,11 @@ fun AgentScreen(
                 modifier = if (direct && !messageOpen) Modifier.navigationBarsPadding().padding(bottom = 8.dp) else Modifier,
             )
             if (!direct || messageOpen) Composer(
-                draft = secret ?: draft,
-                onDraft = { if (secret != null) secret = it else drafts[draftKey] = it },
-                hidden = secret != null,
-                onHidden = { on: Boolean -> secret = if (on) "" else null }.takeIf { agent == null },
+                draft = field.text,
+                onDraft = field::edit,
+                hidden = field.hidden,
+                saved = field.saved,
+                onToggleHidden = field::toggleHidden.takeIf { agent == null },
                 voice = voice,
                 placeholder = if (agent != null) "Message the agent" else "Run a command",
                 sendOnEnter = agent == null,
@@ -1144,7 +1135,8 @@ private fun Composer(
     draft: String,
     onDraft: (String) -> Unit,
     hidden: Boolean,
-    onHidden: ((Boolean) -> Unit)?,
+    saved: Boolean,
+    onToggleHidden: (() -> Unit)?,
     placeholder: String,
     voice: DictationState,
     sendOnEnter: Boolean,
@@ -1235,7 +1227,7 @@ private fun Composer(
                             imeAction = if (sendOnEnter) ImeAction.Send else ImeAction.Default,
                             capitalization = if (sendOnEnter) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
                             // Keyboards do not suggest or learn what is typed as a password.
-                            keyboardType = if (hidden) KeyboardType.Password else KeyboardType.Unspecified,
+                            keyboardType = if (!saved) KeyboardType.Password else KeyboardType.Unspecified,
                         ),
                         keyboardActions = KeyboardActions(onSend = { onSend() }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus)
@@ -1248,14 +1240,15 @@ private fun Composer(
                                 Icon(Glyphs.Keyboard, contentDescription = if (keysOpen) "Hide keys" else "Show keys", tint = if (keysOpen) Graphite.text else Graphite.muted)
                             }
                         }
-                        if (onHidden != null) {
-                            IconButton(onClick = { onHidden(!hidden) }) {
+                        if (onToggleHidden != null) {
+                            IconButton(onClick = onToggleHidden) {
                                 Icon(Glyphs.Hide, contentDescription = if (hidden) "Stop hiding text" else "Hide text", tint = if (hidden) Graphite.text else Graphite.muted)
                             }
                         }
                         var menu by remember { mutableStateOf(false) }
                         var pasteable by remember { mutableStateOf(false) }
-                        if (!hidden) Box {
+                        // Attachments and dictation are added to the saved draft.
+                        if (saved) Box {
                             IconButton(
                                 onClick = {
                                     pasteable = clipboardImage(context) != null
@@ -1279,7 +1272,7 @@ private fun Composer(
                             )
                         }
                         Spacer(Modifier.weight(1f))
-                        if (!hidden) FilledTonalIconButton(
+                        if (saved) FilledTonalIconButton(
                             onClick = onMic,
                             shapes = IconButtonDefaults.shapes(),
                             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Graphite.highest),
@@ -1287,7 +1280,7 @@ private fun Composer(
                         ) { Icon(Glyphs.Mic, contentDescription = "Dictate") }
                         FilledIconButton(
                             onClick = onSend,
-                            enabled = (if (hidden) draft.isNotEmpty() else draft.isNotBlank()) && online && !sending,
+                            enabled = (if (saved) draft.isNotBlank() else draft.isNotEmpty()) && online && !sending,
                             shapes = IconButtonDefaults.shapes(),
                             modifier = Modifier.padding(start = 8.dp).size(48.dp),
                         ) {
