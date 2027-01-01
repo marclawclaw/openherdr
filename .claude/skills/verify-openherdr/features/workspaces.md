@@ -21,7 +21,8 @@ can open, create, rename and close these from the phone, and the computer keeps 
 ## How to get to it (user POV)
 
 - The board is the **Workspaces** tab.
-- Compact list, collapse all: the two buttons beside the filter field.
+- Collapse all: the button beside the filter field.
+- Compact list: the switch in the **Settings** tab, under **Display**.
 - New workspace: the plus button at the top.
 - New tab, rename, close: the three dots beside the workspace, "Workspace demo actions".
 - New pane, rename, close: the three dots beside the tab, "Tab Tab 1 actions".
@@ -43,8 +44,8 @@ Preconditions:
   `drive tap Close`. The row goes, and `drive herdr workspace list` no longer has it.
 - **Filter.** `drive tap "Filter sessions"`, `drive type shell`. The board keeps the plain shells and drops `claude`. `drive tap
   "Clear filter"` brings everything back.
-- **Compact.** `drive tap "Compact list"`. Each card is at most two lines, and still says its status in words. `drive tap
-  "Compact list"` brings the tall cards back. Close the app and open it again: the list is as it was left.
+- **Compact.** `drive tap Settings`, `drive tap "Compact list"`, `drive tap Workspaces`. Each card is at most two lines, and still
+  says its status in words. The same steps again bring the tall cards back. Close the app and open it again: the list is as it was left.
 - **Collapse all.** `drive tap "Collapse all"`. Below the counts and "Needs you" only the workspace names stay, and the button
   now reads "Expand all". `drive tap desk` shows the sessions of `desk` at once, and the button reads "Collapse all" again.
   After one more "Collapse all", `drive tap "Expand all"` opens everything, tabs included. The button is gone while a filter
