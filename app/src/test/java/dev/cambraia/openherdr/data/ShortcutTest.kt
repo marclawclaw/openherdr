@@ -1,6 +1,7 @@
 package dev.cambraia.openherdr.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -14,7 +15,7 @@ class ShortcutTest {
             "shift+tab" to "⇧Tab", "space" to "Space", "esc" to "Esc", "backspace" to "Backspace", "f5" to "F5",
             "shift+y" to "Y", "ctrl+c" to "Ctrl+C", "alt+b" to "Alt+B", "alt+1" to "Alt+1", "ctrl+up" to "Ctrl+↑",
         )
-        assertEquals(labels, labels.mapValues { Shortcut(it.key).label })
+        assertEquals(labels, labels.mapValues { Shortcut.Key(it.key).label })
     }
 
     @Test
@@ -58,12 +59,38 @@ class ShortcutTest {
 
     @Test
     fun `moving stops at the ends`() {
-        val row = listOf("a", "b", "c").map(::Shortcut)
-        fun moved(key: String, by: Int) = row.moved(Shortcut(key), by).joinToString("") { it.key }
+        val row = listOf("a", "b", "c").map(Shortcut::Key)
+        fun moved(key: String, by: Int) = row.moved(Shortcut.Key(key), by).joinToString("") { it.label }
         assertEquals("bac", moved("b", -1))
         assertEquals("acb", moved("b", 1))
         assertEquals("abc", moved("a", -1))
         assertEquals("abc", moved("c", 1))
         assertEquals("abc", moved("x", 1))
+    }
+
+    @Test
+    fun `a text button shows its name, or the first line of its text`() {
+        assertEquals("git status", Shortcut.text("\n git status \ngit diff", "", send = true)?.label)
+        assertEquals("Tests", Shortcut.text("./gradlew test", " Tests ", send = true)?.label)
+        assertEquals("one that waits to be finished says so", "git commit -m…", Shortcut.text("git commit -m ", " ", send = false)?.label)
+    }
+
+    @Test
+    fun `text that is sent is trimmed, and text to finish keeps its spaces`() {
+        assertEquals("ls -la\npwd", Shortcut.text(" ls -la\npwd\n", "", send = true)?.text)
+        assertEquals("git commit -m ", Shortcut.text("git commit -m ", "", send = false)?.text)
+        assertNull(Shortcut.text(" \n", "Name", send = true))
+    }
+
+    @Test
+    fun `no text interrupts`() {
+        assertFalse(Shortcut.text("ctrl+c", "", send = true)!!.interrupts)
+    }
+
+    @Test
+    fun `inserted text follows the draft and keeps its spaces`() {
+        assertEquals("git commit -m ", Drafts.insert("", "git commit -m "))
+        assertEquals("sudo git commit -m ", Drafts.insert("sudo", "git commit -m "))
+        assertEquals("sudo git", Drafts.insert("sudo ", "git"))
     }
 }

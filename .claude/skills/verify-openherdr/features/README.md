@@ -32,7 +32,7 @@ The fixture then holds:
 - [Chat with an agent](./chat.md): read, send, answer a permission prompt or a question, notifications.
 - [Workspaces](./workspaces.md): the board, and creating, renaming and closing workspaces, tabs and panes.
 - [Terminal view](./terminal.md): read a pane, run a command, send keys, interrupt.
-- [Shortcut buttons](./shortcuts.md): choose the keys in the row above the message field.
+- [Shortcut buttons](./shortcuts.md): choose the keys, texts and commands in the row above the message field.
 - [Herdr desktop](./desktop.md): the same for terminals of herdr-core.
 - [Voice model](./voice.md): download and install the speech model, and turn a recording into text.
 

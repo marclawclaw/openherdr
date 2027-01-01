@@ -116,8 +116,8 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
 - Never add server-side components, OTA updates, telemetry or cloud services. The one request outside SSH is the speech
   model's download, which only the user starts. Never weaken host key checks.
 - Key names for `pane.send_keys`: `enter esc tab shift+tab up down left right backspace ctrl+c` (no `pageup`).
-  `data/Shortcut.kt` holds the ones a user can put in the shortcut row. Herdr and herdr-core differ on others (core
-  refuses `!`, herdr refuses `home`), so try a key on both before offering it.
+  `data/Shortcut.kt` holds the ones a user can put in the shortcut row, which also takes whole texts and commands.
+  Herdr and herdr-core differ on others (core refuses `!`, herdr refuses `home`), so try a key on both before offering it.
 - Material 3 is pinned to 1.5.0-beta01 above the Compose BOM for the Expressive APIs (`MaterialShapes`,
   `LoadingIndicator`, button `shapes`). In 1.5, `RoundedPolygon.toShape()` is `@Composable`; do not wrap it in `remember`.
 - Visual identity "Graphite" (`ui/Theme.kt`): always dark, near-white primary, color only for agent status. The
