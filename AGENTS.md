@@ -14,6 +14,8 @@ scripts/fetch-sherpa.sh                              # once: sherpa-onnx AAR int
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
+The APK runs on 64-bit ARM phones only. For an emulator on an Intel computer, add `-PwithX86` to the build.
+
 Release signing reads `~/.config/openherdr-release/keystore.properties` (or `$OPENHERDR_KEYSTORE_PROPERTIES`); never
 commit it. Without that file the release build is signed with the debug key. Android refuses to update an app across
 signing keys, and reinstalling deletes the Keystore device key, so a phone running a debug-signed build keeps getting

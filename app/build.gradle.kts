@@ -19,8 +19,12 @@ android {
         targetSdk = 36
         versionCode = 4
         versionName = "0.4.0"
-        // sherpa-onnx ships native libraries per ABI; phones are arm64, emulators x86_64.
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // sherpa-onnx's native libraries are most of the APK, so it holds only those for phones.
+        // -PwithX86 adds the ones for Intel devices, which most emulators are.
+        ndk {
+            abiFilters += "arm64-v8a"
+            if (providers.gradleProperty("withX86").isPresent) abiFilters += "x86_64"
+        }
     }
 
     // Release signing comes from a properties file kept outside the repository
