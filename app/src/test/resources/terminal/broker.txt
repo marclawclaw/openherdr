@@ -1,0 +1,30 @@
+ apod broker · 1 waiting · 1 blocked · requests
+  1 Requests   2 Sessions   3 Grants
+ Enter: Allow once · Esc: Deny · ←/→ choose
+ Needs you (1)
+    7 BLOCKED by GitHub gh issue list --search n
+
+ Waiting for approval (1)
+    8 595s test     gh pr merge 41
+
+ Decisions · 6 allowed by scope hidden (h)
+    7 GitHub refused gh issue list --search need
+
+
+
+
+
+
+────────────────────────────────────────────────
+ #8  gh pr merge 41
+ test · role dev as octo · /tmp/apod-live/work
+ actions: gh:pr merge
+ targets: gh:acme/widget
+ why: gh:pr merge needs maintain on
+   gh:acme/widget, which is write
+ waiting, 595s left
+
+ [a Allow once]  s For session
+  p For identity test   d Deny   Space Mark
+  * All   y Copy   m Select text
+  Tab Next view   q Quit

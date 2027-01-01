@@ -66,6 +66,12 @@ class TopologyTest {
     }
 
     @Test
+    fun `what a program waits for takes the detail line`() {
+        val agent = snapshot.agents.first().copy(title = "Fix the login", waitingFor = "git push waits for an approval")
+        assertEquals("git push waits for an approval", PaneNode(snapshot.panes.first(), agent, null).detail)
+    }
+
+    @Test
     fun `agents keep their status and the workspace reports the most urgent one`() {
         val tree = Topology.build(snapshot)
         assertEquals(AgentStatus.Blocked, tree[0].status)

@@ -63,6 +63,8 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
 - `protocol/` — pure Kotlin. `HerdrProtocol` (NDJSON codec, protocol 22), `HerdrClient` (one request per connection;
   `events.subscribe` is the only long-lived connection). `CoreClient` speaks generation 1 plain JSON-RPC,
   validates the core instance on each new connection and treats snapshots, events and missed notifications as invalidations. `Ansi` parses SGR for TUI color reads.
+  `TerminalLink` speaks the framed side of `terminal.attach`, `TerminalEmulator` turns a program's output into a screen,
+  and `TerminalInput` turns keys, clicks and pastes into the bytes that the program's own modes ask for.
 - `ssh/` — JSch (`com.github.mwiede:jsch`). `SshSession` opens `direct-streamlocal@openssh.com` channels to the herdr
   sockets. SFTP home identifies the TUI path. Core uses the profile's absolute socket path when supplied.
   Otherwise discovery probes the home owner's runtime path and the state fallback. Remote core config stays unread. SSH open failures
@@ -85,8 +87,14 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
   the agent's next state change or until the session is opened in the app. Core shell creation
   labels the request so a lost reply can be reconciled before another create. The desktop adopts labeled terminals into unnamed spaces and tabs when its window is open.
   OpenHerdr only reads the desktop document. Pending creates survive phone process loss and are checked by request ID on the original backend.
-  Core also supports confirmed terminal kills. Group rename, group close, directional splits and ANSI are TUI capabilities.
+  Core also supports confirmed terminal kills. Group rename, group close, directional splits and ANSI reads are TUI capabilities.
   TUI creates use `focus: false` so the PC keeps its focus; closes always go through a confirmation that lists what ends.
+- `data/LiveTerminal` + `ui/LiveTerminalView` — a core terminal as a viewer attached to it, in colour and at the phone's
+  size. Typing goes to the program key by key, also while it is blocked, and a tap is a mouse click when the program
+  asked for the mouse. Nothing here knows which program runs: what a program needs, it asks for with terminal modes, and
+  a fix that only helps one program belongs in that program. The program takes the size of the viewer that was used last.
+  A new size attaches again and then closes the old link; the CLOSE frame gives the computer its size back at once.
+  Typing for a link that is gone is dropped, not sent to the next one. TUI panes and older cores keep the polled text.
 - `transcript/` — chat view of agent sessions. herdr integrations report `agent_session` (Claude Code and Codex: an
   id; Pi: a path). `TranscriptLocator` finds the JSONL over SFTP (Claude: `~/.claude/projects/<cwd with
   non-alphanumerics as '-'>/<id>.jsonl`; Codex: UUIDv7 id → `~/.codex/sessions/YYYY/MM/DD/rollout-*-<id>.jsonl`).

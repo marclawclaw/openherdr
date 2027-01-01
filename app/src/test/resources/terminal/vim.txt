@@ -1,0 +1,24 @@
+      1 # Network services, Internet style$
+      2 #$
+      3 # Updated from https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml .$
+      4 #$
+      5 # New ports will be added on request if they have been officially assigned$
+      6 # by IANA and used in the real-world or are needed by a debian package.$
+      7 # If you need a huge list of used numbers please install the nmap package.$
+      8 $
+      9 tcpmux^I^I1/tcp^I^I^I^I# TCP port service multiplexer$
+     10 echo^I^I7/tcp$
+     11 echo^I^I7/udp$
+     12 discard^I^I9/tcp^I^Isink null$
+     13 discard^I^I9/udp^I^Isink null$
+     14 systat^I^I11/tcp^I^Iusers$
+     15 daytime^I^I13/tcp$
+     16 daytime^I^I13/udp$
+     17 netstat^I^I15/tcp$
+     18 qotd^I^I17/tcp^I^Iquote$
+     19 chargen^I^I19/tcp^I^Ittytst source$
+     20 chargen^I^I19/udp^I^Ittytst source$
+     21 ftp-data^I20/tcp$
+     22 ftp^I^I21/tcp$
+     23 fsp^I^I21/udp^I^Ifspd$
+:set list

@@ -142,6 +142,7 @@ import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import dev.cambraia.openherdr.data.LiveTerminal
 import dev.cambraia.openherdr.data.PaneNode
 import dev.cambraia.openherdr.data.Shortcut
 import dev.cambraia.openherdr.data.Topology
@@ -162,23 +163,24 @@ import dev.cambraia.openherdr.voice.ModelSetup
 import dev.cambraia.openherdr.voice.ModelState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val CLAUDE_OPTION = Regex("""^[\s│]*❯ \d+\. """)
+
 /**
  * The keys that answer a waiting prompt, the main one first. Claude Code's permission prompt ignores `y` and `n`:
- * Enter takes the selected option, which starts on Yes, and Esc denies.
- *
- * apod runs agents in containers and marks Claude's terminal as blocked while its own broker waits for an approval.
- * No key there answers it, and Esc would only interrupt Claude, so there are none: `apod broker ui` answers it, which
- * reports its own status from the terminal it runs in.
+ * Enter takes the selected option, which starts on Yes, and Esc denies. Without that prompt on its [screen] something
+ * else holds Claude up, and Esc would only interrupt it, so there are none.
  */
-internal fun promptAnswers(agent: Agent?): List<Pair<String, List<String>>> = when {
-    agent?.agent == "apod-broker" -> listOf("Allow once" to listOf("a"), "Deny" to listOf("d"))
-    agent?.waitingFor?.startsWith("apod broker: ") == true -> emptyList()
-    agent?.let(TranscriptLocator::format) == TranscriptFormat.Claude -> listOf("Enter" to listOf("enter"), "Deny" to listOf("esc"))
-    else -> listOf("y" to listOf("y"), "n" to listOf("n"), "Enter" to listOf("enter"))
+internal fun promptAnswers(agent: Agent?, screen: String): List<Pair<String, List<String>>> = when {
+    agent?.let(TranscriptLocator::format) != TranscriptFormat.Claude -> listOf("y" to listOf("y"), "n" to listOf("n"), "Enter" to listOf("enter"))
+    // Its history can have such lines too, but below them is then its empty input.
+    screen.lines().lastOrNull { '❯' in it }?.let(CLAUDE_OPTION::containsMatchIn) == true -> listOf("Enter" to listOf("enter"), "Deny" to listOf("esc"))
+    else -> emptyList()
 }
 
 internal sealed interface ChatState {
@@ -227,6 +229,7 @@ fun AgentScreen(
     draftKey: String,
     shortcuts: List<Shortcut>,
     online: Boolean,
+    live: LiveTerminal?,
     read: suspend (String) -> PaneRead,
     submit: suspend (String, String) -> Unit,
     sendKeys: suspend (String, List<String>) -> Unit,
@@ -241,6 +244,11 @@ fun AgentScreen(
     // Keyed on chatCapable too: a shell that becomes an agent opens on its chat.
     var mode by rememberSaveable(paneId, chatCapable) { mutableIntStateOf(if (chatCapable) 0 else 1) }
     val showChat = mode == 0 && chatCapable
+    val showLive = live != null && !showChat
+    // A terminal without a chat is used through its own screen: nothing of the app answers for its program.
+    val direct = showLive && !chatCapable
+    val keyboard = remember(live) { live?.let(::TerminalKeyboard) }
+    var selecting by remember(paneId, showChat) { mutableStateOf<String?>(null) }
     val blocked = agent?.status == AgentStatus.Blocked
 
     var output by remember { mutableStateOf("") }
@@ -249,6 +257,7 @@ fun AgentScreen(
     var chat by remember(paneId, agent?.session) { mutableStateOf<ChatState>(ChatState.Loading) }
     // The draft lives outside the screen: it outlasts navigation, a lost link and the process.
     val field = remember(drafts, draftKey) { PromptField(drafts, draftKey) }
+    var messageOpen by rememberSaveable(paneId) { mutableStateOf(field.text.isNotBlank()) }
     var expanded by rememberSaveable(paneId) { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var sent by remember { mutableIntStateOf(0) }
@@ -269,7 +278,7 @@ fun AgentScreen(
     val model by modelSetup.state.collectAsStateWithLifecycle()
 
     suspend fun reload(presentationRead: Boolean = false) {
-        if (!online || backend == BackendKind.Core && !presentationRead) return
+        if (!online || showLive || backend == BackendKind.Core && !presentationRead) return
         val requestedTurn = latestTurn
         runCatching { read(paneId) }
             .onSuccess {
@@ -316,14 +325,23 @@ fun AgentScreen(
         }
     }
 
-    fun asksPassword() = agent == null && asksForPassword(if (backend.ansi) Ansi.parse(output).text else output)
+    fun press(key: String) {
+        act { if (showLive) check(keyboard?.pressBeside(key) == true) { "The terminal is not connected" } else sendKeys(paneId, listOf(key)) }
+    }
+
+    fun asksPassword() = agent == null && asksForPassword(live?.screen?.value?.text ?: if (backend.ansi) Ansi.parse(output).text else output)
 
     fun submitText(text: String, kept: String = "", onSent: () -> Unit = {}) {
         if (!online || text.isEmpty() || sending) return
         sending = true
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        val typed = !field.saved
         scope.launch {
-            val result = runCatching { submit(paneId, text) }
+            val result = runCatching {
+                // herdr-core holds back a message for a blocked agent. Here the user sees what it answers.
+                if (direct) live.submit(text, secret = typed)
+                else submit(paneId, text)
+            }
             sending = false
             result.onSuccess {
                 onSent()
@@ -350,8 +368,11 @@ fun AgentScreen(
 
     fun use(shortcut: Shortcut) {
         when (shortcut) {
-            is Shortcut.Key -> if (shortcut.interrupts) confirmInterrupt = true else act { sendKeys(paneId, listOf(shortcut.key)) }
-            is Shortcut.Text -> if (shortcut.send) submitText(shortcut.text) else field.insert(shortcut.text)
+            is Shortcut.Key -> if (shortcut.interrupts) confirmInterrupt = true else press(shortcut.key)
+            is Shortcut.Text -> if (shortcut.send) submitText(shortcut.text) else {
+                messageOpen = true
+                field.insert(shortcut.text)
+            }
         }
     }
 
@@ -440,10 +461,12 @@ fun AgentScreen(
     }
 
     // Terminal output: polled while the terminal is shown, or while a prompt waits for an answer.
-    LaunchedEffect(paneId, showChat, blocked, online, turn) {
-        if (!online || showChat && !blocked) return@LaunchedEffect
+    LaunchedEffect(paneId, showChat, blocked, online, turn, showLive) {
+        if (!online || showLive || showChat && !blocked) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
+                // What an earlier prompt left here must not pass for this one.
+                if (showChat) output = ""
                 while (true) {
                     reload(presentationRead = true)
                     delay(1_500)
@@ -455,7 +478,8 @@ fun AgentScreen(
     }
     LaunchedEffect(revision) { if (!showChat || blocked) reload() }
 
-    val asked = remember(output, agent == null) { asksPassword() }
+    val asked = if (live == null) remember(output, agent == null) { asksPassword() }
+        else remember(live, agent == null) { live.screen.map { asksPassword() }.distinctUntilChanged() }.collectAsStateWithLifecycle(false).value
     LaunchedEffect(asked) { field.passwordAsked(asked) }
     LaunchedEffect(agent == null) { if (agent != null) field.discardUnsaved() }
 
@@ -502,6 +526,7 @@ fun AgentScreen(
             PaneHeader(
                 node, paneId, home, chatCapable, mode, onMode = { mode = it }, onBack = onBack,
                 actions = if (!online) emptyList() else listOfNotNull(
+                    MenuAction("Select text") { selecting = live?.screen?.value?.text }.takeIf { showLive },
                     MenuAction("Mark as unread") {
                         leavingUnread = true
                         scope.launch {
@@ -535,6 +560,12 @@ fun AgentScreen(
                 ) { chatMode ->
                     if (chatMode) {
                         ChatView(chat, answered, online, onAnswer = ::answer, onOpenTerminal = { mode = 1 }, sent = sent, working = agent?.status == AgentStatus.Working)
+                    } else if (live != null && keyboard != null) {
+                        val text = selecting
+                        if (text != null) TerminalSelection(text) { selecting = null }
+                        else LiveTerminalView(live, keyboard, node?.pane?.size, onSelect = { selecting = it }) {
+                            if (!showChat && turn != null) Acknowledge(LoadedTurn(paneId, turn))
+                        }
                     } else {
                         TerminalView(output, backend.ansi, claude = agent?.let(TranscriptLocator::format) == TranscriptFormat.Claude, sent = sent) { if (!showChat) Acknowledge(outputTurn) }
                     }
@@ -542,20 +573,34 @@ fun AgentScreen(
             }
 
             AnimatedVisibility(
-                visible = blocked,
+                visible = blocked && !direct,
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
-                val answers = promptAnswers(agent)
+                val shown = if (showLive) live.screen.collectAsStateWithLifecycle().value?.text.orEmpty() else output
+                val answers = remember(agent, shown) { promptAnswers(agent, if (showLive || !backend.ansi) shown else Ansi.parse(shown).text) }
                 PromptBanner(
                     online = online,
-                    answers = answers,
-                    excerpt = if (answers.isEmpty()) agent?.waitingFor else if (showChat) output.lines().filter { it.isNotBlank() }.takeLast(10).joinToString("\n") else null,
-                    onKeys = { keys -> act { sendKeys(paneId, keys) } },
+                    message = agent?.waitingFor,
+                    answers = if (shown.isBlank()) emptyList() else answers,
+                    excerpt = if (showChat && answers.isNotEmpty()) shown.lines().filter { it.isNotBlank() }.takeLast(10).joinToString("\n") else null,
+                    onKeys = { keys ->
+                        keyboard?.ctrl = false
+                        keys.forEach(::press)
+                    },
+                    // Not before the screen was read: an answer could take the button's place under the finger.
+                    onOpenTerminal = { mode = 1 }.takeIf { showChat && shown.isNotBlank() },
                 )
             }
 
-            Composer(
+            if (showLive && keyboard != null) TerminalKeys(
+                keyboard, shortcuts, online,
+                onShortcut = { use(it) },
+                messageOpen = messageOpen,
+                onMessage = { messageOpen = !messageOpen }.takeIf { direct },
+                modifier = if (direct && !messageOpen) Modifier.navigationBarsPadding().padding(bottom = 8.dp) else Modifier,
+            )
+            if (!direct || messageOpen) Composer(
                 draft = field.text,
                 onDraft = field::edit,
                 hidden = field.hidden,
@@ -570,7 +615,7 @@ fun AgentScreen(
                 sending = sending,
                 attaching = attaching,
                 shortcuts = shortcuts,
-                keysOpen = shortcuts.isNotEmpty() && (keysOpen || !showChat),
+                keysOpen = shortcuts.isNotEmpty() && !showLive && (keysOpen || !showChat),
                 canToggleKeys = shortcuts.isNotEmpty() && showChat,
                 onToggleKeys = { keysOpen = !keysOpen },
                 // Not ::use: references to a local function are equal whatever they captured, so Compose would keep the first.
@@ -607,7 +652,7 @@ fun AgentScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmInterrupt = false
-                    act { sendKeys(paneId, listOf("ctrl+c")) }
+                    press("ctrl+c")
                 }) { Text("Interrupt") }
             },
             dismissButton = { TextButton(onClick = { confirmInterrupt = false }) { Text("Cancel") } },
@@ -1028,7 +1073,14 @@ private fun TerminalView(output: String, ansi: Boolean, claude: Boolean, sent: I
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PromptBanner(online: Boolean, answers: List<Pair<String, List<String>>>, excerpt: String?, onKeys: (List<String>) -> Unit) {
+private fun PromptBanner(
+    online: Boolean,
+    message: String?,
+    answers: List<Pair<String, List<String>>>,
+    excerpt: String?,
+    onKeys: (List<String>) -> Unit,
+    onOpenTerminal: (() -> Unit)?,
+) {
     Panel(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = MaterialTheme.colorScheme.errorContainer,
@@ -1038,6 +1090,7 @@ private fun PromptBanner(online: Boolean, answers: List<Pair<String, List<String
                 Dot(Graphite.needsYou, 5.dp)
                 Text("Waiting for your answer", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 6.dp))
             }
+            if (message != null) Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
             if (!excerpt.isNullOrBlank()) {
                 Box(
                     Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(max = 180.dp)
@@ -1046,7 +1099,7 @@ private fun PromptBanner(online: Boolean, answers: List<Pair<String, List<String
                 ) { TerminalText(excerpt) }
             }
             if (answers.isEmpty()) {
-                Text("Answer in the terminal running apod broker ui.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
+                if (onOpenTerminal != null) FilledTonalButton(onClick = onOpenTerminal, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 12.dp)) { Text("Open terminal") }
             } else Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 answers.forEachIndexed { index, (label, keys) ->
                     val send = { onKeys(keys) }

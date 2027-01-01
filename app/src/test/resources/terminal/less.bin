@@ -1,0 +1,128 @@
+[!p[?2026l[?9l[?1000l[?1001l[?1002l[?1003l[?1004l[?1005l[?1006l[?1015l[?1016l[?2004l[?1l[?66l[?2031l[?2048l[=0;1u[?1049l[?1047l[?47l[H[2J[?1h[?66h[3g[9GH[17GH[25GH[33GH[41GH[H[1;1H[0m[?1049h[!p[?1h[?66h[3g[9GH[17GH[25GH[33GH[41GH[H-rw-r--r-- 1 root     root        154 Dec 10 20:
+-rw-r--r-- 1 root     root        494 Aug  2  20
+drwxr-xr-x 2 root     root       4096 Dec 19 13:
+drwxr-xr-x 5 root     root       4096 Jan  2  19
+lrwxrwxrwx 1 root     root         21 Sep  6 14:
+-rw-r--r-- 1 root     root        552 Dec 19 13:
+drwxr-xr-x 2 root     root       4096 Jan  1 00:
+-rw-r--r-- 1 root     root       2838 Jan  1 00:
+-rw-r--r-- 1 root     root       2792 Dec 19 13:
+drwxr-xr-x 3 root     root       4096 Dec 19 13:
+drwxr-xr-x 3 root     root       4096 Dec 19 13:
+-rw-r--r-- 1 root     root         26 Jan  2  19
+drwxr-xr-x 3 root     root       4096 Dec 19 13:
+drwxr-xr-x 3 postgres postgres   4096 Jan  2  19
+drwxr-xr-x 3 root     root       4096 Dec 19 13:
+-rw-r--r-- 1 root     root        582 Feb  6  20
+drwxr-xr-x 2 root     root       4096 Dec 31 23:
+-rw-r--r-- 1 root     root       3144 Oct 17  20
+drwxr-xr-x 3 root     root       4096 Dec 19 13:
+drwxr-xr-x 2 root     root       4096 Dec 19 13:
+drwxr-xr-x 2 root     root       4096 Dec 19 13:
+drwxr-xr-x 2 root     root       4096 Dec 19 13:
+drwxr-xr-x 2 root     root       4096 Dec 19 13:
+drwxr-xr-x 2 root     root       4096 Dec 19 13:
+drwxr-xr-x 2 root     root       4096 Dec 19 13:
+drwxr-xr-x 2 root     root       4096 Jan  1 00:
+drwxr-xr-x 2 root     root       4096 Jan  1 00:
+drwxr-xr-x 2 root     root       4096 Jan  1 00:
+drwxr-xr-x 2 root     root       4096 Jan  1 00:
+:[30;2H[0m[?9001l[H[2J[H[H[2J[H/etc:
+total 1184
+drwxr-xr-x 2 root     root       4096 Dec 19 13: 57 ImageMagick-6
+-rw-r--r-- 1 root     root        100 Jan  2  19 80 MODIFIED-BY-ANTHROPIC.txt
+drwxr-xr-x 2 root     root       4096 Dec 19 13: 57 PackageKit
+drwxr-xr-x 9 root     root       4096 Dec 19 13: 57 X11
+-rw-r--r-- 1 root     root       3444 Jul  5  20 23 adduser.conf
+drwxr-xr-x 2 root     root      20480 Dec 19 13: 57 alternatives
+drwxr-xr-x 3 root     root       4096 Dec 19 13: 57 apparmor.d
+drwxr-xr-x 8 root     root       4096 Jan  2  19 80 apt
+-rw-r--r-- 1 root     root       2578 Jan  2  19 80 bash.bashrc
+drwxr-xr-x 2 root     root       4096 Dec 19 13: 57 bash_completion.d
+-rw-r--r-- 1 root     root        172 Jan  2  19 80 bashrc
+-rw-r--r-- 1 root     root        351 Dec 31 23: 19 bazel.bazelrc
+-rw-r--r-- 1 root     root        367 Dec 19 13: 57 bindresvport.blacklist
+drwxr-xr-x 2 root     root       4096 Oct 15 15: :[K[K58 binfmt.d
+drwxr-xr-x 3 root     root       4096 Dec 19 13: 57 ca-certificates
+-rw-r--r-- 1 root     root       5046 Jan  2  19 80 ca-certificates.conf
+drwxr-xr-x 3 root     root       4096 Jan  2  19 80 chromium
+drwxr-xr-x 2 root     root       4096 Dec 19 13: 57 containerd
+drwx------ 2 root     root       4096 Oct 15 15: 58 credstore
+drwx------ 2 root     root       4096 Oct 15 15: 58 credstore.encrypted
+drwxr-xr-x 2 root     root       4096 Dec 19 13: 57 cron.d
+drwxr-xr-x 2 root     root       4096 Dec 19 13: 57 cron.daily
+drwxr-xr-x 4 root     root       4096 Dec 19 13: 57 dbus-1
+drwxr-xr-x 3 root     root       4096 Dec 19 13: 57 dconf
+-rw-r--r-- 1 root     root       2967 Dec 19 13: 57 debconf.conf
+-rw-r--r-- 1 root     root         11 Dec 19 13: 57 debian_version
+drwxr-xr-x 2 root     root       4096 Dec 19 13: 57 debuginfod
+drwxr-xr-x 2 root     root       4096 Jan  1 00: 27 default
+:[K[K-rw-r--r-- 1 root     root       1706 Jul  5  20 23 deluser.conf
+drwxr-xr-x 2 root     root       4096 Dec 10 20: 26 docker
+drwxr-xr-x 4 root     root       4096 Jan  2  19 80 dpkg
+-rw-r--r-- 1 root     root        685 Dec 19 13: 57 e2scrub.conf
+drwxr-xr-x 3 root     root       4096 Dec 19 13: 57 emacs
+-rw-r--r-- 1 root     root        106 Dec 19 13: 57 environment
+-rw-r--r-- 1 root     root       1853 Oct 17  20 22 ethertypes
+drwxr-xr-x 4 root     root       4096 Dec 19 13: 57 fonts
+-rw-r--r-- 1 root     root         37 Jan  2  19 80 fstab
+-rw-r--r-- 1 root     root       2584 Dec 19 13: 57 gai.conf
+drwxr-xr-x 3 root     root       4096 Dec 19 13: 57 gdb
+-rw-r--r-- 1 root     root        140 Jan  2  19 80 gitconfig
+drwxr-xr-x 3 root     root       4096 Dec 31 23: 17 glvnd
+drwxr-xr-x 2 root     root       4096 Dec 19 13: 57 gnutls
+-rw-r--r-- 1 root     root       3986 Dec 11 18: :[K[K42 gprofng.rc
+-rw-r--r-- 1 root     root        971 Jan  1 00: 27 group
+-rw-r--r-- 1 root     root        959 Dec 19 13: 57 group-
+-rw-r----- 1 root     shadow      862 Jan  1 00: 27 gshadow
+-rw-r----- 1 root     shadow      853 Dec 19 13: 57 gshadow-
+drwxr-xr-x 3 root     root       4096 Dec 19 13: 57 gss
+drwxr-xr-x 2 root     root       4096 Dec 19 13: 57 gtk-3.0
+-rw-r--r-- 1 root     root         92 Dec 19 13: 57 host.conf
+-rw-r--r-- 1 root     root          3 Dec 31 23: 16 hostname
+-rw-r--r-- 1 root     root         49 Dec 31 23: 16 hosts
+-rw-r--r-- 1 root     root        411 Jan  1 00: 27 hosts.allow
+-rw-r--r-- 1 root     root        711 Jan  1 00: 27 hosts.deny
+drwxr-xr-x 2 root     root       4096 Jan  1 00: 27 init.d
+-rw-r--r-- 1 root     root       1875 Mar 31  20 24 inputrc
+-rw-r--r-- 1 root     root         26 Dec 19 13: 57 issue
+:[K[K[HM-rw-r--r-- 1 root     root       3986 Dec 11 18:[30;1H[K:[K[K[HM57 gnutls
+[30;1H[K:[K[K[HMdrwxr-xr-x 2 root     root       4096 Dec 19 13:[30;1H[K:[K[K[HM17 glvnd
+[30;1H[K:[K[K[HMdrwxr-xr-x 3 root     root       4096 Dec 31 23:[30;1H[K:[K[K/[Kcc[Koo[Knn[Kff[K[1;1Hdrwxr-xr-x 3 root     root       4096 Dec 31 23: [2;1H17 glvnd
+[3;1Hdrwxr-xr-x 2 root     root       4096 Dec 19 13: [4;1H57 gnutls
+[5;1H-rw-r--r-- 1 root     root       3986 Dec 11 18: [6;1H42 gprofng.rc
+[7;1H-rw-r--r-- 1 root     root        971 Jan  1 00: [8;1H27 group
+[9;1H-rw-r--r-- 1 root     root        959 Dec 19 13: [10;1H57 group-
+[11;1H-rw-r----- 1 root     shadow      862 Jan  1 00: [12;1H27 gshadow
+[13;1H-rw-r----- 1 root     shadow      853 Dec 19 13: [14;1H57 gshadow-
+[15;1Hdrwxr-xr-x 3 root     root       4096 Dec 19 13: [16;1H57 gss
+[17;1Hdrwxr-xr-x 2 root     root       4096 Dec 19 13: [18;1H57 gtk-3.0
+[19;1H-rw-r--r-- 1 root     root         92 Dec 19 13: [20;1H57 host.conf
+[21;1H-rw-r--r-- 1 root     root          3 Dec 31 23: [22;1H16 hostname
+[23;1H-rw-r--r-- 1 root     root         49 Dec 31 23: [24;1H16 hosts
+[25;1H-rw-r--r-- 1 root     root        411 Jan  1 00: [26;1H27 hosts.allow
+[27;1H-rw-r--r-- 1 root     root        711 Jan  1 00: [28;1H27 hosts.deny
+[29;1Hdrwxr-xr-x 2 root     root       4096 Jan  1 00: [30;1H[1;1Hdrwxr-xr-x 3 root     root       4096 Dec 31 23: [2;1H17 glvnd
+[3;1Hdrwxr-xr-x 2 root     root       4096 Dec 19 13: [4;1H57 gnutls
+[5;1H-rw-r--r-- 1 root     root       3986 Dec 11 18: [6;1H42 gprofng.rc
+[7;1H-rw-r--r-- 1 root     root        971 Jan  1 00: [8;1H27 group
+[9;1H-rw-r--r-- 1 root     root        959 Dec 19 13: [10;1H57 group-
+[11;1H-rw-r----- 1 root     shadow      862 Jan  1 00: [12;1H27 gshadow
+[13;1H-rw-r----- 1 root     shadow      853 Dec 19 13: [14;1H57 gshadow-
+[15;1Hdrwxr-xr-x 3 root     root       4096 Dec 19 13: [16;1H57 gss
+[17;1Hdrwxr-xr-x 2 root     root       4096 Dec 19 13: [18;1H57 gtk-3.0
+[19;1H-rw-r--r-- 1 root     root         92 Dec 19 13: [20;1H57 host.[7mconf[27m
+[21;1H-rw-r--r-- 1 root     root          3 Dec 31 23: [22;1H16 hostname
+[23;1H-rw-r--r-- 1 root     root         49 Dec 31 23: [24;1H16 hosts
+[25;1H-rw-r--r-- 1 root     root        411 Jan  1 00: [26;1H27 hosts.allow
+[27;1H-rw-r--r-- 1 root     root        711 Jan  1 00: [28;1H27 hosts.deny
+[29;1Hdrwxr-xr-x 2 root     root       4096 Jan  1 00: [30;1H27 init.d
+-rw-r--r-- 1 root     root       1875 Mar 31  20 24 inputrc
+-rw-r--r-- 1 root     root         26 Dec 19 13: 57 issue
+-rw-r--r-- 1 root     root         19 Dec 19 13: 57 issue.net
+drwxr-xr-x 5 root     root       4096 Dec 19 13: 57 java-21-openjdk
+drwxr-xr-x 4 root     root       4096 Dec 19 13: 57 kernel
+-rw-r--r-- 1 root     root      45172 Jan  1 00: 27 ld.so.cache
+-rw-r--r-- 1 root     root         34 Dec 19 13: 57 ld.so.[7mconf[27m
+drwxr-xr-x 2 root     root       4096 Dec 19 13: 57 ld.so.[7mconf[27m.d
+-rw-r--r-- 1 root     root        267 Dec 19 13: :[K
