@@ -13,7 +13,7 @@ class TerminalInputTest {
         val all = Shortcut.Default + KeyModifier.entries.flatMap { modifier ->
             Shortcut.named(modifier) + (' '..'~').mapNotNull { Shortcut.typed(modifier, it) }
         }
-        assertEquals(emptyList<String>(), all.map { it.key }.filter { key(it) == null })
+        assertEquals(emptyList<String>(), all.filterIsInstance<Shortcut.Key>().map { it.key }.filter { key(it) == null })
     }
 
     /** keys.txt has the bytes herdr-core 0.1.23 wrote for `terminal.keys`, plain and with the kitty keyboard protocol. */
