@@ -179,7 +179,7 @@ class SshHerdrIntegrationTest {
         val pins = pinnedStore()
         val identity = newIdentity(true)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val manager = ConnectionManager(scope, { p -> SshSession.connect(p.target, identity, pins) }, pins, { _, _ -> })
+        val manager = ConnectionManager(scope, { p -> SshSession.connect(p.target, identity, pins) }, pins, MemoryUnreadStore(), { _, _ -> })
         try {
             manager.connect(profile.copy(herdrSession = "absent"))
             val coreOnly = withTimeout(10_000) { manager.snapshot.first { it.loaded && it.probed == BackendKind.entries.toSet() } }
@@ -226,7 +226,7 @@ class SshHerdrIntegrationTest {
                     })
                 }
             }
-        }, pins, { _, _ -> }, pollMillis = 100)
+        }, pins, MemoryUnreadStore(), { _, _ -> }, pollMillis = 100)
         try {
             manager.connect(ServerProfile(name = "recovery", host = target.host, port = target.port, user = target.user,
                 herdrSession = herdrSession, coreSocketPath = scratchCore))
@@ -259,7 +259,7 @@ class SshHerdrIntegrationTest {
                 require(connection.files.home == System.getenv("OPENHERDR_IT_SFTP_HOME"))
                 ssh = connection
             }
-        }, pins, { _, _ -> }, pollMillis = 120_000)
+        }, pins, MemoryUnreadStore(), { _, _ -> }, pollMillis = 120_000)
         try {
             manager.connect(profile)
             val snapshot = withTimeout(20_000) { manager.snapshot.first { it.backends.size == 2 } }
@@ -289,6 +289,9 @@ class SshHerdrIntegrationTest {
             withTimeout(10_000) { manager.snapshot.first { s -> s.agents.any { it.paneId == pane && it.status == AgentStatus.Done } } }
             manager.markSeen(pane, manager.snapshot.value.turns.getValue(pane))
             withTimeout(10_000) { manager.snapshot.first { s -> s.agents.any { it.paneId == pane && it.status == AgentStatus.Idle } } }
+            manager.markUnread(pane)
+            withTimeout(10_000) { manager.snapshot.first { s -> s.agents.any { it.paneId == pane && it.status == AgentStatus.Done } } }
+            assertEquals("0", observer.get(address)["labels"]!!.jsonObject["herdr.seen"]!!.jsonPrimitive.content)
             manager.closePane(pane, manager.coreClosePlan(pane).keys)
             withTimeout(10_000) { manager.snapshot.first { s -> s.panes.none { it.id == pane } } }
             assertEquals("finished", observer.get(address)["state"]!!.jsonPrimitive.content)
@@ -345,7 +348,7 @@ class SshHerdrIntegrationTest {
                     })
                 }
             }
-        }, pins, { _, _ -> })
+        }, pins, MemoryUnreadStore(), { _, _ -> })
         fun desktop(vararg args: String): String {
             val proc = ProcessBuilder(listOf("herdr-app") + args).apply {
                 directory(home)

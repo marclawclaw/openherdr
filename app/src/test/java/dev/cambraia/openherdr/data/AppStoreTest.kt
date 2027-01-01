@@ -32,6 +32,14 @@ class AppStoreTest {
         assertEquals(setOf("10.0.0.2"), state.pins.keys)
     }
 
+    @Test
+    fun `unread marks survive reopening`() {
+        AppStore(folder.root).updateUnread { it + ("pane" to 7L) }
+        assertEquals(mapOf("pane" to 7L), reopened().unread)
+        AppStore(folder.root).updateUnread { it - "pane" }
+        assertEquals(emptyMap<String, Long>(), reopened().unread)
+    }
+
     private val file get() = File(folder.root, "openherdr-state.json")
     private fun row() = AppStore(folder.root).state.value.shortcuts.map { (it as Shortcut.Key).key }
     private fun save(vararg keys: String) = AppStore(folder.root).setShortcuts(keys.map(Shortcut::Key))

@@ -30,6 +30,7 @@ class OpenHerdrApp : Application() {
             scope = scope,
             connector = { profile -> SshSession.connect(profile.target, deviceKey.identity(), store) },
             pins = store,
+            unread = store,
             creationJournal = java.io.File(noBackupFilesDir, "pending-core-creates.json"),
             onAlerts = { profile, alerts -> notifier.alert(profile, alerts) },
         )

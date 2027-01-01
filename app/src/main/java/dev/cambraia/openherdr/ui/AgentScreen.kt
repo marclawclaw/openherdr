@@ -187,6 +187,10 @@ internal sealed interface ChatState {
     data class Ready(val items: List<ChatItem>) : ChatState
 }
 
+/** Done means finished and unread, so only an agent at rest can go back to it, and a core terminal only after its first turn. */
+internal fun canMarkUnread(status: AgentStatus?, backend: BackendKind, turn: Long?): Boolean =
+    (status == AgentStatus.Idle || status == AgentStatus.Done) && (backend != BackendKind.Core || (turn ?: 0) > 0)
+
 internal data class LoadedTurn(val pane: String, val turn: Long) {
     companion object {
         fun fromRead(read: PaneRead, turn: Long?, inTerminalView: Boolean): LoadedTurn? =
@@ -215,6 +219,7 @@ fun AgentScreen(
     tuiConnection: Long,
     turn: Long?,
     onSeen: suspend (Long) -> Unit,
+    onMarkUnread: suspend () -> Unit,
     upload: suspend (String, ByteArray) -> String,
     dictation: Dictation,
     modelSetup: ModelSetup,
@@ -255,6 +260,8 @@ fun AgentScreen(
     var renaming by remember(online, tuiConnection) { mutableStateOf(false) }
     var closing by remember(online, tuiConnection) { mutableStateOf<Map<String, String>?>(null) }
     var seen by remember { mutableStateOf(false) }
+    // Marking as unread leaves the screen. Until it is gone, its terminal must not count as read again.
+    var leavingUnread by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -426,8 +433,8 @@ fun AgentScreen(
 
     LaunchedEffect(model) { dictation.refresh() }
     @Composable fun Acknowledge(loaded: LoadedTurn?) {
-        LaunchedEffect(paneId, loaded, turn, online) {
-            if (!online || loaded == null) return@LaunchedEffect
+        LaunchedEffect(paneId, loaded, turn, online, leavingUnread) {
+            if (!online || loaded == null || leavingUnread) return@LaunchedEffect
             withFrameNanos { } // the successful read has entered the visible composition
             val presented = loaded.visibleTurn(paneId, latestTurn, lifecycle.currentState == Lifecycle.State.RESUMED)
             if (presented != null) {
@@ -507,6 +514,20 @@ fun AgentScreen(
             PaneHeader(
                 node, paneId, home, chatCapable, mode, onMode = { mode = it }, onBack = onBack,
                 actions = if (!online) emptyList() else listOfNotNull(
+                    MenuAction("Mark as unread") {
+                        leavingUnread = true
+                        scope.launch {
+                            try {
+                                onMarkUnread()
+                                onBack()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                leavingUnread = false
+                                snackbar.showSnackbar(e.message ?: "Could not mark as unread")
+                            }
+                        }
+                    }.takeIf { canMarkUnread(agent?.status, backend, turn) },
                     MenuAction("Rename pane") { renaming = true }.takeIf { backend.managesLayout },
                     MenuAction("Close pane…", danger = true) {
                         if (backend == BackendKind.Core) scope.launch {

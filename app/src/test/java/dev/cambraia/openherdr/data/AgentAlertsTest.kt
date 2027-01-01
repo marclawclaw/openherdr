@@ -41,6 +41,14 @@ class AgentAlertsTest {
     }
 
     @Test
+    fun `an idle agent alerts when it finished again, not when it was marked as unread`() {
+        val idle = agent("w1:p1", AgentStatus.Idle).copy(stateChangeSeq = 4)
+        val done = idle.copy(status = AgentStatus.Done)
+        assertTrue(AgentAlerts.transitions(listOf(idle), listOf(done)).isEmpty())
+        assertEquals(AgentAlert.Kind.Finished, AgentAlerts.transitions(listOf(idle), listOf(done.copy(stateChangeSeq = 6))).single().kind)
+    }
+
+    @Test
     fun `working and idle transitions are quiet`() {
         val before = listOf(agent("w1:p1", AgentStatus.Idle))
         assertTrue(AgentAlerts.transitions(before, listOf(agent("w1:p1", AgentStatus.Working))).isEmpty())
