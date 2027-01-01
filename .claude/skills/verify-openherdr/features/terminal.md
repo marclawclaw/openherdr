@@ -10,6 +10,7 @@ a command, and presses keys that a phone keyboard lacks.
 - `terminal-keys` sends keys from the row above the field.
 - `terminal-interrupt` sends Ctrl+C after a confirmation.
 - `terminal-hidden` hides what the person types when the pane asks for a password.
+- `terminal-hide-toggle` hides and shows the text in the field without clearing it.
 
 ## How to get to it (user POV)
 
@@ -33,6 +34,9 @@ Preconditions:
 - **Hidden text.** `drive herdr pane run w1:p2 "printf 'Password: '; stty -echo; read p; stty echo; echo; echo got \${#p}"`.
   The field turns to "Hidden text, such as a password". Tap it, `drive type hunter2`: it shows seven dots. After
   `drive tap Send` the pane prints "got 7" and the field returns to "Run a command".
+- **Hide and show.** `drive tap "Run a command"`, `drive type "echo kept"`, `drive tap "Hide text"`: nine dots. `drive tap
+  "Stop hiding text"`: the command is back. Hide it again, type more, and show it: all of the text is there. `drive tap
+  Send` runs it, and the field is empty after.
 - **Proof.** A shot of the output, and the same text from `drive herdr pane read w1:p2`.
 
 ## Gotchas
