@@ -30,7 +30,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -131,7 +130,6 @@ fun AgentsTab(
     filter: SessionFilter,
     onFilter: (SessionFilter) -> Unit,
     compact: Boolean,
-    onCompact: (Boolean) -> Unit,
     /** The destination last used for a new workspace on this server, when it has one. */
     rememberedDestination: () -> BackendKind? = { null },
     onDestinationUsed: (BackendKind) -> Unit = {},
@@ -294,7 +292,6 @@ fun AgentsTab(
                 val refilter = { changed: SessionFilter -> onFilter(changed); listState.requestScrollToItem(0) }
                 item(key = "filter") {
                     FilterBar(filter, refilter) {
-                        CompactToggle(compact, onCompact)
                         if (matches == null) FoldAllButton(Topology.allFolded(tree, collapsed)) { folded ->
                             val folds = if (folded) Topology.unfoldAll(tree, collapsed) else Topology.foldAll(tree, collapsed)
                             collapsed.clear()
@@ -483,19 +480,6 @@ private fun FilterText(value: String, onValue: (String) -> Unit, modifier: Modif
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         modifier = modifier.border(1.dp, Graphite.hairline, MaterialTheme.shapes.large),
     )
-}
-
-@Composable
-private fun CompactToggle(compact: Boolean, onCompact: (Boolean) -> Unit) {
-    IconToggleButton(
-        checked = compact,
-        onCheckedChange = onCompact,
-        colors = IconButtonDefaults.iconToggleButtonColors(
-            contentColor = Graphite.muted,
-            checkedContainerColor = Graphite.highest,
-            checkedContentColor = Graphite.text,
-        ),
-    ) { Icon(Glyphs.DensitySmall, contentDescription = "Compact list") }
 }
 
 @Composable

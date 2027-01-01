@@ -107,21 +107,26 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -184,6 +189,10 @@ internal sealed interface ChatState {
     data class Ready(val items: List<ChatItem>) : ChatState
 }
 
+/** Done means finished and unread, so only an agent at rest can go back to it, and a core terminal only after its first turn. */
+internal fun canMarkUnread(status: AgentStatus?, backend: BackendKind, turn: Long?): Boolean =
+    (status == AgentStatus.Idle || status == AgentStatus.Done) && (backend != BackendKind.Core || (turn ?: 0) > 0)
+
 internal data class LoadedTurn(val pane: String, val turn: Long) {
     companion object {
         fun fromRead(read: PaneRead, turn: Long?, inTerminalView: Boolean): LoadedTurn? =
@@ -212,6 +221,7 @@ fun AgentScreen(
     tuiConnection: Long,
     turn: Long?,
     onSeen: suspend (Long) -> Unit,
+    onMarkUnread: suspend () -> Unit,
     upload: suspend (String, ByteArray) -> String,
     dictation: Dictation,
     modelSetup: ModelSetup,
@@ -259,6 +269,8 @@ fun AgentScreen(
     var renaming by remember(online, tuiConnection) { mutableStateOf(false) }
     var closing by remember(online, tuiConnection) { mutableStateOf<Map<String, String>?>(null) }
     var seen by remember { mutableStateOf(false) }
+    // Marking as unread leaves the screen. Until it is gone, its terminal must not count as read again.
+    var leavingUnread by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -321,33 +333,53 @@ fun AgentScreen(
 
     fun asksPassword() = agent == null && asksForPassword(live?.screen?.value?.text ?: if (backend.ansi) Ansi.parse(output).text else output)
 
+    fun submitText(text: String, kept: String = "", onSent: () -> Unit = {}) {
+        if (!online || text.isEmpty() || sending) return
+        sending = true
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        val typed = secret != null
+        scope.launch {
+            val result = runCatching {
+                // herdr-core holds back a message for a blocked agent. Here the user sees what it answers.
+                if (direct) live.submit(text, secret = typed)
+                else submit(paneId, text)
+            }
+            sending = false
+            result.onSuccess {
+                onSent()
+                sent++
+                delay(250)
+                reload()
+            }.onFailure {
+                val reason = it.message.orEmpty()
+                val parts = if (it is dev.cambraia.openherdr.protocol.SubmissionUncertain) listOf(reason, kept) else listOf("Could not send.", kept, reason)
+                snackbar.showSnackbar(parts.filter(String::isNotEmpty).joinToString(" "))
+            }
+        }
+    }
+
     // The draft is cleared only once the server took it, so a dead link never eats a prompt.
     fun send() {
         val hidden = secret
         // Spaces can be part of a password.
         val text = hidden ?: draft.trim()
-        if (!online || text.isEmpty() || sending) return
-        sending = true
-        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        scope.launch {
-            val result = runCatching {
-                // herdr-core holds back a message for a blocked agent. Here the user sees what it answers.
-                if (direct) live.submit(text, secret = hidden != null)
-                else submit(paneId, text)
-            }
-            sending = false
-            result.onSuccess {
-                // Still hidden while the prompt shows, as it may ask again.
-                if (hidden != null) secret = if (asksPassword()) "" else null
-                else if (drafts[draftKey].trim() == text) drafts[draftKey] = ""
-                sent++
-                expanded = false
-                delay(250)
-                reload()
-            }.onFailure {
-                snackbar.showSnackbar(if (it is dev.cambraia.openherdr.protocol.SubmissionUncertain) it.message.orEmpty()
-                    else if (hidden != null) "Could not send. ${it.message.orEmpty()}".trim()
-                    else "Could not send. Your draft is saved. ${it.message.orEmpty()}".trim())
+        submitText(text, kept = if (hidden == null) "Your draft is saved." else "") {
+            // Still hidden while the prompt shows, as it may ask again.
+            if (hidden != null) secret = if (asksPassword()) "" else null
+            else if (drafts[draftKey].trim() == text) drafts[draftKey] = ""
+            expanded = false
+        }
+    }
+
+    fun use(shortcut: Shortcut) {
+        when (shortcut) {
+            is Shortcut.Key -> if (shortcut.interrupts) confirmInterrupt = true else press(shortcut.key)
+            is Shortcut.Text -> {
+                val hidden = secret
+                if (!shortcut.send) messageOpen = true
+                if (shortcut.send) submitText(shortcut.text)
+                else if (hidden != null) secret = hidden + shortcut.text
+                else drafts[draftKey] = Drafts.insert(drafts[draftKey], shortcut.text)
             }
         }
     }
@@ -420,8 +452,8 @@ fun AgentScreen(
 
     LaunchedEffect(model) { dictation.refresh() }
     @Composable fun Acknowledge(loaded: LoadedTurn?) {
-        LaunchedEffect(paneId, loaded, turn, online) {
-            if (!online || loaded == null) return@LaunchedEffect
+        LaunchedEffect(paneId, loaded, turn, online, leavingUnread) {
+            if (!online || loaded == null || leavingUnread) return@LaunchedEffect
             withFrameNanos { } // the successful read has entered the visible composition
             val presented = loaded.visibleTurn(paneId, latestTurn, lifecycle.currentState == Lifecycle.State.RESUMED)
             if (presented != null) {
@@ -505,6 +537,20 @@ fun AgentScreen(
                 node, paneId, home, chatCapable, mode, onMode = { mode = it }, onBack = onBack,
                 actions = if (!online) emptyList() else listOfNotNull(
                     MenuAction("Select text") { selecting = live?.screen?.value?.text }.takeIf { showLive },
+                    MenuAction("Mark as unread") {
+                        leavingUnread = true
+                        scope.launch {
+                            try {
+                                onMarkUnread()
+                                onBack()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                leavingUnread = false
+                                snackbar.showSnackbar(e.message ?: "Could not mark as unread")
+                            }
+                        }
+                    }.takeIf { canMarkUnread(agent?.status, backend, turn) },
                     MenuAction("Rename pane") { renaming = true }.takeIf { backend.managesLayout },
                     MenuAction("Close pane…", danger = true) {
                         if (backend == BackendKind.Core) scope.launch {
@@ -559,7 +605,7 @@ fun AgentScreen(
 
             if (showLive && keyboard != null) TerminalKeys(
                 keyboard, shortcuts, online,
-                onShortcut = { if (it.interrupts) confirmInterrupt = true else press(it.key) },
+                onShortcut = { use(it) },
                 messageOpen = messageOpen,
                 onMessage = { messageOpen = !messageOpen }.takeIf { direct },
                 modifier = if (direct && !messageOpen) Modifier.navigationBarsPadding().padding(bottom = 8.dp) else Modifier,
@@ -581,7 +627,8 @@ fun AgentScreen(
                 keysOpen = shortcuts.isNotEmpty() && !showLive && (keysOpen || !showChat),
                 canToggleKeys = shortcuts.isNotEmpty() && showChat,
                 onToggleKeys = { keysOpen = !keysOpen },
-                onShortcut = { if (it.interrupts) confirmInterrupt = true else act { sendKeys(paneId, listOf(it.key)) } },
+                // Not ::use: references to a local function are equal whatever they captured, so Compose would keep the first.
+                onShortcut = { use(it) },
                 onMic = ::onMic,
                 onPause = dictation::pause,
                 onResume = dictation::resume,
@@ -1124,13 +1171,25 @@ private fun Composer(
     onSend: () -> Unit,
 ) {
     val context = LocalContext.current
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val typing = voice == DictationState.Idle || voice == DictationState.Unavailable
     Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
         AnimatedVisibility(keysOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                shortcuts.forEach { KeyButton(it, enabled = online) { onShortcut(it) } }
+                shortcuts.forEach { shortcut ->
+                    val text = shortcut as? Shortcut.Text
+                    KeyButton(shortcut, enabled = online && !(sending && text?.send == true)) {
+                        onShortcut(shortcut)
+                        if (text?.send == false && typing) {
+                            focus.requestFocus()
+                            keyboard?.show()
+                        }
+                    }
+                }
             }
         }
         AnimatedVisibility(!online, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
@@ -1151,9 +1210,14 @@ private fun Composer(
                 is DictationState.Transcribing -> TranscribingRow(voice)
                 is DictationState.Failed -> FailedTake(voice, onRetry, onExport, onDiscard)
                 else -> {
+                    // A draft changed from outside, such as by a shortcut, is continued at its end.
+                    var field by remember { mutableStateOf(TextFieldValue()) }
                     TextField(
-                        value = draft,
-                        onValueChange = onDraft,
+                        value = if (field.text == draft) field else TextFieldValue(draft, TextRange(draft.length)),
+                        onValueChange = {
+                            field = it
+                            if (it.text != draft) onDraft(it.text)
+                        },
                         placeholder = { Text(if (hidden) "Hidden text, such as a password" else placeholder) },
                         singleLine = hidden,
                         maxLines = if (hidden) 1 else if (expanded) Int.MAX_VALUE else 5,
@@ -1174,7 +1238,7 @@ private fun Composer(
                             keyboardType = if (hidden) KeyboardType.Password else KeyboardType.Unspecified,
                         ),
                         keyboardActions = KeyboardActions(onSend = { onSend() }),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus)
                             .then(if (hidden) Modifier.semantics { password() } else Modifier)
                             .then(if (expanded && !hidden) Modifier.height((LocalConfiguration.current.screenHeightDp * 0.36f).dp) else Modifier),
                     )

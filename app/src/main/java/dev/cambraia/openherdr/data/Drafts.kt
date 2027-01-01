@@ -36,5 +36,9 @@ class Drafts(private val prefs: SharedPreferences) {
     companion object {
         fun join(draft: String, text: String): String =
             listOf(draft.trimEnd(), text.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+
+        /** Adds [text] with its own spaces, as more is typed after it. */
+        fun insert(draft: String, text: String): String =
+            if (draft.isEmpty() || draft.last().isWhitespace()) draft + text else "$draft $text"
     }
 }

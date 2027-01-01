@@ -27,10 +27,11 @@ Run every command from the repository root. `drive` below stands for `.claude/sk
    ```
 
 2. Build the app after every change. The release build is what users install, and it runs faster than a debug build.
+   `-PwithX86` is for an Intel computer, whose emulator refuses the phone-only APK with `INSTALL_FAILED_NO_MATCHING_ABIS`.
 
    ```sh
    scripts/fetch-sherpa.sh                                                  # once
-   OPENHERDR_KEYSTORE_PROPERTIES=/none ./gradlew :app:assembleRelease
+   OPENHERDR_KEYSTORE_PROPERTIES=/none ./gradlew :app:assembleRelease -PwithX86
    ```
 
 3. Start:

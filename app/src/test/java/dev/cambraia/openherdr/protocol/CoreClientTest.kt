@@ -70,6 +70,23 @@ class CoreClientTest {
         assertEquals("terminal.kill", messages(writes.last()).last().string("method"))
     }
 
+    @Test fun markingUnreadStepsTheSharedLabelBehindTheLatestTurn() = runBlocking {
+        val writes = mutableListOf<ByteArrayOutputStream>()
+        fun identity(id: Int) = captured("discovery", id, 1)
+        val client = CoreClient(opener(listOf(identity(1),
+            identity(2) + captured("terminals", 3, 2),
+            identity(4) + captured("terminals", 5, 2),
+            identity(6) + captured("lifecycle", 7, 0), // its first turn has not ended
+        ), writes))
+        val backend = CoreBackend(BackendId("fixture", BackendKind.Core, client.hello()), client)
+        backend.markUnread("t2")
+        val label = messages(writes.last()).last()
+        assertEquals("terminal.label", label.string("method"))
+        assertEquals(buildJsonObject { put("terminal", "t2"); putJsonObject("labels") { put("herdr.seen", "0") } }, label["params"])
+        assertThrows(IOException::class.java) { runBlocking { backend.markUnread("t1") } }
+        assertEquals("terminal.get", messages(writes.last()).last().string("method"))
+    }
+
     @Test(timeout = 5000) fun stalledAcquisitionReturnsBeforeLateStreamAndClosesIt() {
         val release = java.util.concurrent.CountDownLatch(1)
         val closed = java.util.concurrent.CountDownLatch(1)

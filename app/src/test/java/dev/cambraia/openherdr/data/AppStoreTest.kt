@@ -32,9 +32,17 @@ class AppStoreTest {
         assertEquals(setOf("10.0.0.2"), state.pins.keys)
     }
 
+    @Test
+    fun `unread marks survive reopening`() {
+        AppStore(folder.root).updateUnread { it + ("pane" to 7L) }
+        assertEquals(mapOf("pane" to 7L), reopened().unread)
+        AppStore(folder.root).updateUnread { it - "pane" }
+        assertEquals(emptyMap<String, Long>(), reopened().unread)
+    }
+
     private val file get() = File(folder.root, "openherdr-state.json")
-    private fun row() = AppStore(folder.root).state.value.shortcuts.map { it.key }
-    private fun save(vararg keys: String) = AppStore(folder.root).setShortcuts(keys.map(::Shortcut))
+    private fun row() = AppStore(folder.root).state.value.shortcuts.map { (it as Shortcut.Key).key }
+    private fun save(vararg keys: String) = AppStore(folder.root).setShortcuts(keys.map(Shortcut::Key))
 
     @Test
     fun `a state file from before shortcuts keeps its servers and gets the default row`() {
@@ -56,5 +64,24 @@ class AppStoreTest {
     fun `an emptied row stays empty`() {
         save()
         assertEquals(emptyList<String>(), row())
+    }
+
+    @Test
+    fun `a row saved before buttons could hold text keeps its keys and the servers`() {
+        file.writeText("""{"profiles":[{"id":"p1","name":"Home PC","host":"10.0.0.2","user":"dev"}],"shortcuts":["ctrl+r","1","\\"]}""")
+        assertEquals(listOf("ctrl+r", "1", "\\"), row())
+        assertEquals("Home PC", AppStore(folder.root).state.value.profiles.single().name)
+    }
+
+    @Test
+    fun `text buttons survive a restart among the keys`() {
+        val row = listOf(
+            Shortcut.Key("enter"),
+            Shortcut.Text("enter"),
+            Shortcut.Text("Review \"this\"\nand run the tests", name = "Review"),
+            Shortcut.Text("git commit -m ", send = false),
+        )
+        AppStore(folder.root).setShortcuts(row)
+        assertEquals(row, AppStore(folder.root).state.value.shortcuts)
     }
 }

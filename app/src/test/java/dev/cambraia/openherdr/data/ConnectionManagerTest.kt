@@ -33,9 +33,15 @@ import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
+class MemoryUnreadStore : UnreadStore {
+    @Volatile override var unread = emptyMap<String, Long>()
+    @Synchronized override fun updateUnread(change: (Map<String, Long>) -> Map<String, Long>) { unread = change(unread) }
+}
+
 /** In-memory herdr: answers requests from [statuses] and lets tests push status events. */
 private class FakeHerdr {
     val statuses = linkedMapOf("w1:p1" to "idle")
+    private val changes = AtomicInteger(1)
 
     /** Plain terminals in w2 and what each runs (null: shell prompt). */
     val plain = linkedMapOf<String, String?>("w2:p1" to "just qa-tunnel")
@@ -47,6 +53,7 @@ private class FakeHerdr {
 
     fun push(pane: String, status: String) {
         statuses[pane] = status
+        changes.incrementAndGet()
         val line = """{"event":"pane.agent_status_changed","data":{"pane_id":"$pane","agent_status":"$status"}}""" + "\n"
         subscribers.forEach { runCatching { it.sink.write(line.toByteArray()) } }
     }
@@ -84,7 +91,7 @@ private class FakeHerdr {
         val result = when (method) {
             "ping" -> """{"type":"pong","protocol":22}"""
             "agent.list" -> statuses.entries.joinToString(",", """{"type":"agent_list","agents":[""", "]}") { (pane, status) ->
-                """{"pane_id":"$pane","workspace_id":"w1","tab_id":"w1:t1","terminal_id":"t-$pane","agent":"fake","agent_status":"$status"}"""
+                """{"pane_id":"$pane","workspace_id":"w1","tab_id":"w1:t1","terminal_id":"t-$pane","agent":"fake","agent_status":"$status","state_change_seq":${changes.get()}}"""
             }
             "workspace.list" -> """{"type":"workspace_list","workspaces":[{"workspace_id":"w1","number":1,"label":"demo"}]}"""
             "tab.list" -> """{"type":"tab_list","tabs":[{"tab_id":"w1:t1","workspace_id":"w1","number":1,"label":"1"},{"tab_id":"w2:t1","workspace_id":"w2","number":1,"label":"$tabLabel"}]}"""
@@ -128,8 +135,8 @@ class ConnectionManagerTest {
     @After
     fun tearDown() = scope.cancel()
 
-    private fun manager(connector: Connector, pins: MemoryPinStore = MemoryPinStore()) =
-        ConnectionManager(scope, connector, pins, { _, a -> alerts += a }, Dispatchers.IO, pollMillis = 60_000, livenessMillis = 50)
+    private fun manager(connector: Connector, pins: MemoryPinStore = MemoryPinStore(), unread: UnreadStore = MemoryUnreadStore()) =
+        ConnectionManager(scope, connector, pins, unread, { _, a -> alerts += a }, Dispatchers.IO, pollMillis = 60_000, livenessMillis = 50)
 
     private fun <T> waitFor(what: String, read: () -> T, done: (T) -> Boolean): T = runBlocking {
         withTimeout(5_000) {
@@ -265,6 +272,44 @@ class ConnectionManagerTest {
         assertEquals(AgentAlert.Kind.NeedsInput, alerts.single().kind)
     }
 
+    private fun ConnectionManager.waitForStatus(status: AgentStatus) =
+        waitFor("$status", { snapshot.value }) { it.agents.firstOrNull()?.status == status }
+
+    @Test
+    fun `a session marked as unread is done without an alert until it is opened`() {
+        val herdr = FakeHerdr()
+        val m = manager({ herdr.link() })
+        m.connect(profile)
+        m.waitForStatus(AgentStatus.Idle)
+        runBlocking { m.markUnread(key("pane", "w1:p1")) }
+        m.waitForStatus(AgentStatus.Done)
+        assertTrue(alerts.isEmpty())
+        runBlocking { m.clearUnread(key("pane", "w1:p1")) }
+        m.waitForStatus(AgentStatus.Idle)
+    }
+
+    @Test
+    fun `an unread mark outlasts a reconnect and ends with the agent's next turn`() {
+        val herdr = FakeHerdr()
+        val marks = MemoryUnreadStore().apply { unread = mapOf("other/Tui/default/pane/w1%3Ap1" to 9L) }
+        manager({ herdr.link() }, unread = marks).apply {
+            connect(profile)
+            waitForStatus(AgentStatus.Idle)
+            runBlocking { markUnread(key("pane", "w1:p1")) }
+            waitForStatus(AgentStatus.Done)
+            disconnect()
+        }
+        val m = manager({ herdr.link() }, unread = marks)
+        m.connect(profile)
+        m.waitForStatus(AgentStatus.Done)
+        waitFor("subscribed", { herdr.methods.count { it.startsWith("events.subscribe") } }) { it >= 2 }
+        herdr.push("w1:p1", "working")
+        m.waitForStatus(AgentStatus.Working)
+        herdr.push("w1:p1", "idle") // finished while someone watched it on the PC
+        m.waitForStatus(AgentStatus.Idle)
+        assertEquals("marks of other servers stay", setOf("other/Tui/default/pane/w1%3Ap1"), marks.unread.keys)
+    }
+
     @Test
     fun `a dropped link reconnects`() {
         val links = AtomicInteger()
@@ -380,7 +425,7 @@ class ConnectionManagerTest {
                 return source.open()
             }
         }
-        val m = ConnectionManager(scope, { connections.incrementAndGet(); link }, MemoryPinStore(), { _, _ -> }, pollMillis = 40)
+        val m = ConnectionManager(scope, { connections.incrementAndGet(); link }, MemoryPinStore(), MemoryUnreadStore(), { _, _ -> }, pollMillis = 40)
         m.connect(profile)
         waitFor("TUI listed", { m.snapshot.value }) { it.loaded }
         absent.set(true)
@@ -405,7 +450,7 @@ class ConnectionManagerTest {
                 })
             }
         }
-        val m = ConnectionManager(scope, { link }, MemoryPinStore(), { _, _ -> }, pollMillis = 60)
+        val m = ConnectionManager(scope, { link }, MemoryPinStore(), MemoryUnreadStore(), { _, _ -> }, pollMillis = 60)
         m.connect(profile)
         val snapshot = waitFor("both outcomes", { m.snapshot.value }) { it.loaded && it.probed.size == 2 }
         waitFor("three probes", { probes.get() }) { it >= 3 }

@@ -14,6 +14,8 @@ scripts/fetch-sherpa.sh                              # once: sherpa-onnx AAR int
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
+The APK runs on 64-bit ARM phones only. For an emulator on an Intel computer, add `-PwithX86` to the build.
+
 Release signing reads `~/.config/openherdr-release/keystore.properties` (or `$OPENHERDR_KEYSTORE_PROPERTIES`); never
 commit it. Without that file the release build is signed with the debug key. Android refuses to update an app across
 signing keys, and reinstalling deletes the Keystore device key, so a phone running a debug-signed build keeps getting
@@ -80,7 +82,9 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
   and reconnects independently on one pinned SSH transport. IDs include profile, backend, instance and object type.
   `CoreTopology` joins live terminal addresses to machine-local `herdr-app` layout documents, keeps unmatched
   terminals under Unplaced, and derives attention from the program report, turn and shared `herdr.seen`.
-  Only a fresh terminal-view read of the displayed core turn can advance seen. Core shell creation
+  Only a fresh terminal-view read of the displayed core turn can advance seen. "Mark as unread" sets it one turn back,
+  which Herdr desktop shows too. Herdr TUI has no request for that, so its marks stay on the phone (`UnreadStore`) until
+  the agent's next state change or until the session is opened in the app. Core shell creation
   labels the request so a lost reply can be reconciled before another create. The desktop adopts labeled terminals into unnamed spaces and tabs when its window is open.
   OpenHerdr only reads the desktop document. Pending creates survive phone process loss and are checked by request ID on the original backend.
   Core also supports confirmed terminal kills. Group rename, group close, directional splits and ANSI reads are TUI capabilities.
@@ -124,8 +128,8 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
 - Never add server-side components, OTA updates, telemetry or cloud services. The one request outside SSH is the speech
   model's download, which only the user starts. Never weaken host key checks.
 - Key names for `pane.send_keys`: `enter esc tab shift+tab up down left right backspace ctrl+c` (no `pageup`).
-  `data/Shortcut.kt` holds the ones a user can put in the shortcut row. Herdr and herdr-core differ on others (core
-  refuses `!`, herdr refuses `home`), so try a key on both before offering it.
+  `data/Shortcut.kt` holds the ones a user can put in the shortcut row, which also takes whole texts and commands.
+  Herdr and herdr-core differ on others (core refuses `!`, herdr refuses `home`), so try a key on both before offering it.
 - Material 3 is pinned to 1.5.0-beta01 above the Compose BOM for the Expressive APIs (`MaterialShapes`,
   `LoadingIndicator`, button `shapes`). In 1.5, `RoundedPolygon.toShape()` is `@Composable`; do not wrap it in `remember`.
 - Visual identity "Graphite" (`ui/Theme.kt`): always dark, near-white primary, color only for agent status. The

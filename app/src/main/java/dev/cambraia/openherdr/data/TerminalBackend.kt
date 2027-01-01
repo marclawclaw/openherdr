@@ -47,6 +47,26 @@ internal fun Snapshot.qualified(id: BackendId): Snapshot {
     )
 }
 
+/**
+ * Herdr's terminal server has no request that makes an agent unseen, so this phone keeps those marks: pane key to the
+ * agent's `state_change_seq` at the time. The agent's next state change ends the mark.
+ */
+interface UnreadStore {
+    val unread: Map<String, Long>
+    fun updateUnread(change: (Map<String, Long>) -> Map<String, Long>)
+}
+
+private fun Agent.keeps(mark: Long?) = mark == stateChangeSeq && (status == AgentStatus.Idle || status == AgentStatus.Done)
+
+internal fun Snapshot.withUnread(marks: Map<String, Long>): Snapshot =
+    copy(agents = agents.map { if (it.keeps(marks[it.paneId])) it.copy(status = AgentStatus.Done) else it })
+
+/** [marks] without those that this snapshot of [id] ended; marks of other servers stay. */
+internal fun Snapshot.liveUnread(id: BackendId, marks: Map<String, Long>): Map<String, Long> {
+    val agents = agents.associateBy { it.paneId }
+    return marks.filter { (pane, mark) -> BackendId.parse(pane, "pane").first != id || agents[pane]?.keeps(mark) == true }
+}
+
 internal interface TerminalBackend {
     val id: BackendId
     suspend fun snapshot(): Snapshot
