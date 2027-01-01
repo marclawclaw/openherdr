@@ -550,7 +550,7 @@ fun ServerCard(
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(server.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (live) Dot(Graphite.done, 6.dp, Modifier.padding(start = 6.dp))
+                    if (live) Dot(Graphite.good, 6.dp, Modifier.padding(start = 6.dp))
                 }
                 Text(
                     "${server.user}@${server.host}" + (if (server.port != 22) ":${server.port}" else "") +
