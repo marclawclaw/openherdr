@@ -60,15 +60,15 @@ talks to herdr's own socket through SSH.
 1. **Install** it with [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/openherdr),
    which also keeps it updated, or take the APK from [Releases](https://github.com/marclawclaw/openherdr/releases).
    [Verify it](#verify-the-apk) before the first install. You can also [build it](#-build).
-2. **Share the device key.** In the app, open **Device key** and send the line it shows to yourself.
-3. **Authorize it** by adding that whole line to `~/.ssh/authorized_keys` on the server. It starts with options
+2. **Tap Add server.** The screen starts with this phone's key. Send the line to yourself with **Copy** or **Share**.
+3. **Let the phone in** by adding that whole line to `~/.ssh/authorized_keys` on the server. It starts with options
    that turn off access the app does not use:
 
    ```
    restrict,port-forwarding ecdsa-sha2-nistp256 AAAA... openherdr@phone
    ```
 
-4. **Add the server** (host, port, user, optional herdr session), connect, and compare the host key
+4. **Fill in the server details** (host, port, user, optional herdr session), save, connect, and compare the host key
    fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_<type>_key.pub` before trusting it.
 
 The server needs `sshd` with public key login and herdr running. Stream local forwarding is on by default
@@ -163,7 +163,7 @@ The wire mapping, discovery order and captured socket exchanges are in
 ## 🛠 Setup
 
 1. On the server: `sshd` with public key login (stream local forwarding is on by default in OpenSSH) and herdr running.
-2. In the app: open **Device key** (lock icon) and share the line it shows.
+2. In the app: tap **Add server** and share the key line at the top. **Settings > Device key** shows the same line later.
 3. On the server, add the whole line to `~/.ssh/authorized_keys`. It starts with options that turn off access the app
    does not use, such as agent forwarding. The key can still read files and run commands as your user:
 
@@ -171,7 +171,7 @@ The wire mapping, discovery order and captured socket exchanges are in
    restrict,port-forwarding ecdsa-sha2-nistp256 AAAA... openherdr@phone
    ```
 
-4. Add the server in the app (host, port, user, optional herdr session) and connect.
+4. In the app, fill in the server details (host, port, user, optional herdr session), save and connect.
 5. Compare the fingerprint the app shows with `ssh-keygen -lf /etc/ssh/ssh_host_<type>_key.pub` on the server, then trust it.
 
 Away from home, reach the server through a VPN such as WireGuard or Tailscale rather than exposing SSH to the internet.

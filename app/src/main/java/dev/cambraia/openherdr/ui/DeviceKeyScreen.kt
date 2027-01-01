@@ -42,9 +42,6 @@ data class DeviceKeyInfo(val authorizedKey: String, val fingerprint: String, val
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeviceKeyScreen(info: DeviceKeyInfo?, onRegenerate: () -> Unit, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
     var confirmRegenerate by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -67,23 +64,7 @@ fun DeviceKeyScreen(info: DeviceKeyInfo?, onRegenerate: () -> Unit, onBack: () -
                 Text("Creating key…")
                 return@Column
             }
-            Fingerprint(info.authorizedKey)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("OpenHerdr authorized_keys line", info.authorizedKey))) } },
-                    modifier = Modifier.weight(1f),
-                ) { Text("Copy") }
-                FilledTonalButton(
-                    onClick = {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, info.authorizedKey)
-                        context.startActivity(Intent.createChooser(send, "Share public key"))
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null)
-                    Text("  Share")
-                }
-            }
+            AuthorizedKeyLine(info.authorizedKey)
             Text("Fingerprint", style = MaterialTheme.typography.titleSmall)
             Fingerprint(info.fingerprint)
             Text("Protection", style = MaterialTheme.typography.titleSmall)
@@ -107,5 +88,30 @@ fun DeviceKeyScreen(info: DeviceKeyInfo?, onRegenerate: () -> Unit, onBack: () -
             confirmButton = { TextButton(onClick = { confirmRegenerate = false; onRegenerate() }) { Text("Replace") } },
             dismissButton = { TextButton(onClick = { confirmRegenerate = false }) { Text("Cancel") } },
         )
+    }
+}
+
+/** This phone's authorized_keys line with its Copy and Share buttons, spaced by the column they are in. */
+@Composable
+fun AuthorizedKeyLine(line: String) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    Fingerprint(line)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("OpenHerdr authorized_keys line", line))) } },
+            modifier = Modifier.weight(1f),
+        ) { Text("Copy") }
+        FilledTonalButton(
+            onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, line)
+                context.startActivity(Intent.createChooser(send, "Share public key"))
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(Icons.Default.Share, contentDescription = null)
+            Text("  Share")
+        }
     }
 }

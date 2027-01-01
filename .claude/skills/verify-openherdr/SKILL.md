@@ -43,9 +43,9 @@ Run every command from the repository root. `drive` below stands for `.claude/sk
    ```
 
    `start` boots the emulator, starts the fixture, installs the newest APK with no data, and returns when the first-run
-   screen shows. `connect` does what a new user does, by taps and typing: it opens the device key, authorizes it, adds
-   the server, compares the host key and trusts it. It returns when the workspaces show. Skip `connect` when the
-   change is in those screens, and follow [`features/connect.md`](features/connect.md).
+   screen shows. `connect` does what a new user does, by taps and typing: it opens **Add server**, authorizes the key
+   shown there, fills in the form, compares the host key and trusts it. It returns when the workspaces show. Skip
+   `connect` when the change is in those screens, and follow [`features/connect.md`](features/connect.md).
 
 Each run has its own emulator, home folder, herdr and ports. For a second one beside it, add `--run NAME` before the
 command: `drive --run other start`. `--serial emulator-5554` uses an emulator that already runs, and clears OpenHerdr's

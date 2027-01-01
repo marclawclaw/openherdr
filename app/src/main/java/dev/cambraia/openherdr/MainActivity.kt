@@ -196,10 +196,12 @@ private fun ScreenContent(
         }
 
         is Screen.Editor -> {
-            val existing = store.profiles.firstOrNull { it.id == screen.profileId }
+            // Remembered, so that deleting the server does not show the new-server form while this screen leaves.
+            val existing = remember(screen) { store.profiles.firstOrNull { it.id == screen.profileId } }
             ServerEditorScreen(
                 existing = existing,
                 pinned = existing?.let { store.pins[it.target.hostId] },
+                authorizedKey = if (existing == null) rememberDeviceKey(app)?.authorizedKey else null,
                 onSave = { app.store.upsert(it); nav.pop() },
                 onDelete = { app.store.delete(it.id); nav.pop() },
                 onForgetHostKey = { app.store.remove(it.target.hostId) },
@@ -208,16 +210,8 @@ private fun ScreenContent(
         }
 
         Screen.DeviceKey -> {
-            var info by remember { mutableStateOf<DeviceKeyInfo?>(null) }
             var generation by remember { mutableStateOf(0) }
-            LaunchedEffect(generation) {
-                info = withContext(Dispatchers.Default) {
-                    if (generation > 0) app.deviceKey.regenerate()
-                    val identity = app.deviceKey.identity()
-                    DeviceKeyInfo(identity.authorizedKeyLine, identity.fingerprint, app.deviceKey.protection())
-                }
-            }
-            DeviceKeyScreen(info = info, onRegenerate = { info = null; generation++ }, onBack = { nav.pop() })
+            DeviceKeyScreen(info = rememberDeviceKey(app, generation), onRegenerate = { generation++ }, onBack = { nav.pop() })
         }
 
         Screen.Shortcuts -> ShortcutsScreen(store.shortcuts, onChange = app.store::setShortcuts, onBack = { nav.pop() })
@@ -261,6 +255,20 @@ private fun ScreenContent(
             )
         }
     }
+}
+
+/** The device key, null while it loads. Each [generation] above 0 replaces the key with a new one. */
+@Composable
+private fun rememberDeviceKey(app: OpenHerdrApp, generation: Int = 0): DeviceKeyInfo? {
+    var info by remember(generation) { mutableStateOf<DeviceKeyInfo?>(null) }
+    LaunchedEffect(generation) {
+        info = withContext(Dispatchers.Default) {
+            if (generation > 0) app.deviceKey.regenerate()
+            val identity = app.deviceKey.identity()
+            DeviceKeyInfo(identity.authorizedKeyLine, identity.fingerprint, app.deviceKey.protection())
+        }
+    }
+    return info
 }
 
 private class TreeActionsImpl(private val connections: ConnectionManager) : TreeActions {

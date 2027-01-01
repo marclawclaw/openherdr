@@ -50,6 +50,7 @@ import dev.cambraia.openherdr.ssh.HostKeyPin
 fun ServerEditorScreen(
     existing: ServerProfile?,
     pinned: HostKeyPin?,
+    authorizedKey: String?,
     onSave: (ServerProfile) -> Unit,
     onDelete: (ServerProfile) -> Unit,
     onForgetHostKey: (ServerProfile) -> Unit,
@@ -84,6 +85,15 @@ fun ServerEditorScreen(
             modifier = Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (existing == null) {
+                Text("1. Let this phone in", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Add this whole line to ~/.ssh/authorized_keys on the server. The server refuses this phone without it.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (authorizedKey == null) Text("Creating key…") else AuthorizedKeyLine(authorizedKey)
+                Text("2. Server details", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+            }
             OutlinedTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text("Home PC") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
                 host, { host = it }, label = { Text("Host") }, placeholder = { Text("10.0.0.2") }, singleLine = true,
