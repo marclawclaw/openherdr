@@ -43,10 +43,13 @@ object Graphite {
     val muted = Color(0xFFAFB1B5)     // L 0.76, 8.3:1 on page
     val faint = Color(0xFF919296)     // L 0.66, 5.8:1 on page, 4.9:1 on raised
 
-    val needsYou = Color(0xFFFF8F7A)
-    val working = Color(0xFF8CC4FF)
-    val done = Color(0xFF86DCA9)
+    /** Status colors are those of Herdr desktop's dark theme, so a color means the same on the phone and the computer. */
+    val needsYou = Color(0xFFF0705F)
+    val working = Color(0xFFE5C07B)
+    val done = Color(0xFF76A8FF)
     val idle = Color(0xFF9D9EA6)
+    /** Something works: a live link, a tool that succeeded, an installed model. Not a status of an agent. */
+    val good = Color(0xFF86DCA9)
 }
 
 private val Colors = darkColorScheme(
@@ -60,7 +63,7 @@ private val Colors = darkColorScheme(
     onSecondaryContainer = Graphite.text,
     tertiary = Graphite.done,
     onTertiary = Graphite.page,
-    tertiaryContainer = Color(0xFF1E3328),
+    tertiaryContainer = Color(0xFF212A3A),
     onTertiaryContainer = Graphite.done,
     error = Graphite.needsYou,
     onError = Color(0xFF2A0F0A),
