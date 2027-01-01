@@ -247,6 +247,7 @@ private fun ScreenContent(
                 draftKey = screen.paneId,
                 shortcuts = store.shortcuts,
                 online = connection is Connection.Connected && backend in snapshot.backends,
+                live = remember(screen.paneId, backend in snapshot.backends) { app.connections.live(screen.paneId) },
                 read = { app.connections.read(it) },
                 submit = { pane, text -> app.connections.submit(pane, text) },
                 sendKeys = { pane, keys -> app.connections.sendKeys(pane, keys) },

@@ -74,6 +74,9 @@ class CoreClient(private val opener: StreamOpener, private val io: CoroutineDisp
     @Volatile private var instance: String? = null
     internal var canStartShell = false
         private set
+    /** Whether this core streams a terminal. An older one only gives its text. */
+    internal var canAttach = false
+        private set
     private val generation = buildJsonObject { put("generation", 1) }
 
     private fun exchange(stream: SocketStream, reader: java.io.BufferedReader, method: String, params: JsonObject, writing: AtomicBoolean? = null): JsonObject {
@@ -123,8 +126,9 @@ class CoreClient(private val opener: StreamOpener, private val io: CoroutineDisp
             withStream { handshake(it, it.input.bufferedReader()) }
         } ?: throw IOException("Timed out waiting for core hello")
         val methods = (discovered["methods"] as? JsonArray).orEmpty()
-        canStartShell = JsonPrimitive("terminal.run") in methods &&
-            JsonPrimitive("shell") in (discovered["features"] as? JsonArray).orEmpty()
+        val features = (discovered["features"] as? JsonArray).orEmpty()
+        canStartShell = JsonPrimitive("terminal.run") in methods && JsonPrimitive("shell") in features
+        canAttach = JsonPrimitive("framed") in features && JsonPrimitive("attach") in features
         instance = discovered.instanceId()
         return discovered.instanceId()
     }
@@ -185,6 +189,25 @@ class CoreClient(private val opener: StreamOpener, private val io: CoroutineDisp
     suspend fun read(address: String, lines: Int): PaneRead {
         val r = call("terminal.read", terminal(address) { put("lines", lines.coerceAtLeast(0)) })
         return PaneRead(address, r.getValue("text").jsonPrimitive.content, truncated = r["complete"] == JsonPrimitive(false))
+    }
+
+    /** Puts a viewer of [size] on a live terminal, which takes that size. The caller closes the link. */
+    suspend fun attach(address: String, size: TerminalSize, history: Int): TerminalLink {
+        val expected = checkNotNull(instance) { "Discover core before opening a terminal" }
+        return withTimeoutOrNull(rpcTimeoutMillis) {
+            val stream = acquire()
+            try {
+                suspendCancellableCoroutine { reply ->
+                    reply.invokeOnCancellation { stream.close() }
+                    CoroutineScope(io).launch {
+                        reply.resumeWith(runCatching { TerminalLink.open(stream, expected, address, size, history) })
+                    }
+                }
+            } catch (e: Exception) {
+                stream.close()
+                throw e
+            }
+        } ?: throw IOException("Timed out opening the terminal")
     }
 
     suspend fun submit(address: String, text: String) {

@@ -73,8 +73,19 @@ object Ansi {
         return AnsiText(out.toString(), spans)
     }
 
-    private fun applySgr(current: AnsiStyle, params: String): AnsiStyle {
-        val codes = if (params.isEmpty()) listOf(0) else params.split(';', ':').map { it.toIntOrNull() ?: 0 }
+    /** Colons give one attribute its details: `4:0` ends underlining, `38:2::R:G:B` has a color space before the color. */
+    private fun codes(param: String): List<Int> {
+        val parts = param.split(':').map { it.toIntOrNull() ?: 0 }
+        return when {
+            parts.size == 1 -> parts
+            parts[0] == 4 -> listOf(if (parts[1] == 0) 24 else 4)
+            parts[1] == 2 && parts.size > 5 -> parts.take(2) + parts.drop(3)
+            else -> parts
+        }
+    }
+
+    internal fun applySgr(current: AnsiStyle, params: String): AnsiStyle {
+        val codes = if (params.isEmpty()) listOf(0) else params.split(';').flatMap(::codes)
         var s = current
         var k = 0
         while (k < codes.size) {
@@ -95,7 +106,7 @@ object Ansi {
                 in 100..107 -> s = s.copy(bg = TermColor.Indexed(code - 100 + 8))
                 39 -> s = s.copy(fg = null)
                 49 -> s = s.copy(bg = null)
-                38, 48 -> {
+                38, 48, 58 -> {
                     val color = when (codes.getOrNull(k + 1)) {
                         5 -> codes.getOrNull(k + 2)?.takeIf { it in 0..255 }?.let { TermColor.Indexed(it) }.also { k += 2 }
                         2 -> {
@@ -105,7 +116,10 @@ object Ansi {
                         }
                         else -> null
                     }
-                    s = if (code == 38) s.copy(fg = color) else s.copy(bg = color)
+                    when (code) {
+                        38 -> s = s.copy(fg = color)
+                        48 -> s = s.copy(bg = color)
+                    }
                 }
             }
             k++

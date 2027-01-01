@@ -185,6 +185,14 @@ class ConnectionManager(
         return current.backend.read(raw, history).copy(paneId = paneId)
     }
 
+    /** A live view of the pane's terminal, or null when its server has none. */
+    fun live(paneId: String): LiveTerminal? {
+        val (id, raw) = BackendId.parse(paneId, "pane")
+        if (active[id.kind]?.takeIf { it.backend.id == id }?.backend?.live != true) return null
+        // Looked up for each attempt: after a reconnect the backend is another one.
+        return LiveTerminal(io) { size -> connected(id).backend.attach(raw, size) }
+    }
+
     suspend fun submit(paneId: String, text: String) {
         val (current, raw) = route(paneId, "pane")
         current.backend.submit(raw, text)

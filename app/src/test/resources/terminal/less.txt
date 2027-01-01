@@ -1,0 +1,15 @@
+-rw-r--r-- 1 root     root         92 Dec 19 13:57 host.conf
+-rw-r--r-- 1 root     root          3 Dec 31 23:16 hostname
+-rw-r--r-- 1 root     root         49 Dec 31 23:16 hosts
+-rw-r--r-- 1 root     root        411 Jan  1 00:27 hosts.allow
+-rw-r--r-- 1 root     root        711 Jan  1 00:27 hosts.deny
+drwxr-xr-x 2 root     root       4096 Jan  1 00:27 init.d
+-rw-r--r-- 1 root     root       1875 Mar 31  2024 inputrc
+-rw-r--r-- 1 root     root         26 Dec 19 13:57 issue
+-rw-r--r-- 1 root     root         19 Dec 19 13:57 issue.net
+drwxr-xr-x 5 root     root       4096 Dec 19 13:57 java-21-openjdk
+drwxr-xr-x 4 root     root       4096 Dec 19 13:57 kernel
+-rw-r--r-- 1 root     root      45172 Jan  1 00:27 ld.so.cache
+-rw-r--r-- 1 root     root         34 Dec 19 13:57 ld.so.conf
+drwxr-xr-x 2 root     root       4096 Dec 19 13:57 ld.so.conf.d
+-rw-r--r-- 1 root     root        267 Dec 19 13::

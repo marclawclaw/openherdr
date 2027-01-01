@@ -1,0 +1,30 @@
+[!p[?2026l[?9l[?1000l[?1001l[?1002l[?1003l[?1004l[?1005l[?1006l[?1015l[?1016l[?2004l[?1l[?66l[?2031l[?2048l[=0;1u[?1049l[?1047l[?47l[H[2J[?1h[?25l[?66h[?1000h[?1006h[3g[9GH[17GH[25GH[33GH[41GH[H[1;1H[0m[?1049h[!p[?1h[?25l[?66h[?1000h[?1006h[3g[9GH[17GH[25GH[33GH[41GH[H
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[0m[2m────────────────────────────────────────────────[0m
+ [0m[1m#8  gh pr merge 41[0m
+ test · role dev as octo · /tmp/apod-live/work
+ actions: gh:pr merge
+ targets: gh:acme/widget
+ why: gh:pr merge needs maintain on gh:acme/widg
+ waiting, 598s left
+
+ [0m[1m[7m[a Allow once][0m [0m[7m s For session [0m [0m[7m p For identity [0m[30;48H[0m(B[?9001l]7501;state=blocked:kind=permission:app=apod-broker:msg=dGVzdCBhc2tzOiBnaCBwciBtZXJnZSA0MQ==\[H[2J(B[0;7m apod broker · 1 waiting · 1 blocked · requests [2;2H 1 Requests (B[m (B[0;2m 2 Sessions (B[m (B[0;2m 3 Grants [3;2HEnter: Allow once · Esc: Deny · ←/→ choose[4;2H(B[0;1m[36mNeeds you (1)[5;2H(B[0m[31m   7 BLOCKED by GitHub gh issue list --search n[7;2H(B[0;1m[36mWaiting for approval (1)[8;2H(B[0;1;7m[33m   8 597s test     gh pr merge 41             [10;2H(B[0;1m[36mDecisions · 6 allowed by scope hidden (h)[11;2H(B[0m[31m   7 GitHub refused gh issue list --search need[18;1H[39m(B[0;2m────────────────────────────────────────────────[19;2H(B[0;1m#8  gh pr merge 41[20;2H(B[mtest · role dev as octo · /tmp/apod-live/work[21d actions: gh:pr merge[22d targets: gh:acme/widget[23d why: gh:pr merge needs maintain on[24;4Hgh:acme/widget, which is write[25d waiting, 597s left[27d (B[0;1;7m[a Allow once](B[m (B[0;7m s For session [28;2H p For identity test (B[m (B[0;7m d Deny (B[m (B[0;7m Space Mark [29;2H * All (B[m (B[0;7m y Copy (B[m (B[0;7m m Select text [30;2H(B[0;2;7m Tab Next view (B[m (B[0;2;7m q Quit (B[m[8;9H(B[0;1;7m[33m6[10;14H(B[0;1m[36mall shown (h)[39m(B[m[K[12d [32m   6 allowed        gh pr list --search q6[13;2H   5 allowed        gh pr list --search q5[14;2H   4 allowed        gh pr list --search q4[15;2H   3 allowed        gh pr list --search q3[16;2H   2 allowed        gh pr list --search q2[17;2H   1 allowed        gh pr list --search q1[25;13H[39m(B[m6[30;26H[10;14H(B[0;1m[36m6 allowed by scope hidden (h)[12d[39m(B[m[K[13d[K[14d[K[15d[K[16d[K[17d[K[30;26H[8;9H(B[0;1;7m[33m5[25;13H[39m(B[m5[30;26H

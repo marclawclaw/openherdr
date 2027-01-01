@@ -103,6 +103,8 @@ data class Pane(
     val cwd: String? = null,
     @SerialName("foreground_cwd") val foregroundCwd: String? = null,
     val focused: Boolean = false,
+    /** The size that the viewer used last gave the terminal. Core terminals only. */
+    @Transient val size: TerminalSize? = null,
 )
 
 /** The pane's foreground process group (`pane.process_info`). */

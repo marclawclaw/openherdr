@@ -241,7 +241,7 @@ private fun Copying(copy: String, button: @Composable (copied: Boolean, onCopy: 
 
 /** Copies [copy], and says so for a moment. */
 @Composable
-private fun CopyButton(copy: String, label: String, modifier: Modifier = Modifier) = Copying(copy) { copied, onCopy ->
+internal fun CopyButton(copy: String, label: String, modifier: Modifier = Modifier) = Copying(copy) { copied, onCopy ->
     TextButton(onClick = onCopy, modifier = modifier) { Text(if (copied) "Copied" else label) }
 }
 

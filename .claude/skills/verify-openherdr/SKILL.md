@@ -74,7 +74,7 @@ whether `sshd`, herdr and herdr-core answer. Run it first when something looks w
 | `drive screen` | lists the labels on screen, with positions and states |
 | `drive tap "LABEL"` | taps the control with exactly this label or description, in the same case. Waits for it to appear. `--partial` matches part of a label, `--nth N` picks one of several, from 0 |
 | `drive fill "LABEL=TEXT" …` | fills in text fields by label and checks that the text arrived |
-| `drive type "TEXT"` | types into the focused field. Tap the field first |
+| `drive type "TEXT"` | types into the focused field. Tap the field first. `--live` types straight into a desktop terminal, after a tap on it |
 | `drive key back` | presses a key of the phone: `back`, `home`, `enter` |
 | `drive reveal "LABEL"` | scrolls down, then up, until the label is in view and clear of the tab bar |
 | `drive swipe "LABEL" left` | drags from the label: `left`, `right`, `up` or `down`. For a row of keys that runs off the screen |

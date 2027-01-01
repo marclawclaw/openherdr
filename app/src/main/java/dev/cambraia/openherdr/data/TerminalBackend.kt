@@ -3,6 +3,7 @@ package dev.cambraia.openherdr.data
 import dev.cambraia.openherdr.protocol.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -54,6 +55,9 @@ internal interface TerminalBackend {
     suspend fun submit(address: String, text: String)
     suspend fun keys(address: String, keys: List<String>)
     suspend fun closePane(address: String, confirmed: Set<String>)
+    /** Whether [attach] works, or only [read]. */
+    val live: Boolean get() = false
+    suspend fun attach(address: String, size: TerminalSize): TerminalLink = throw IOException("No live view of this terminal")
 }
 
 internal class TuiBackend(override val id: BackendId, val client: HerdrClient) : TerminalBackend {

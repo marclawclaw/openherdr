@@ -1,0 +1,56 @@
+[!p[?2026l[?9l[?1000l[?1001l[?1002l[?1003l[?1004l[?1005l[?1006l[?1015l[?1016l[?2004l[?1l[?66l[?2031l[?2048l[=0;1u[?1049l[?1047l[?47l[H[2J[?1h[?66h[?2004h[3g[9GH[17GH[25GH[33GH[41GH[H[>4;2m[1;1H[0m[?1049h[!p[?1h[?66h[?2004h[3g[9GH[17GH[25GH[33GH[41GH[H
+
+
+
+
+
+
+
+
+E325: ATTENTION
+Found a swap file by the name "/etc/.services.sw
+          owned by: root   dated: Fri Jan 01 00:
+         file name: /etc/services
+          modified: YES
+         user name: root   host name: vm
+        process ID: 25660 (STILL RUNNING)
+While opening file "/etc/services"
+             dated: Sat Mar 27 22:32:57 2021
+
+(1) Another program may be editing the same file
+    be careful not to end up with two different 
+    file when making changes.  Quit, or continue
+(2) An edit session for this file crashed.
+    If this is the case, use ":recover" or "vim 
+    to recover the changes (see ":help recovery"
+    If you did this already, delete the swap fil
+    to avoid this message.
+
+Swap file "/etc/.services.swp" already exists!
+[O]pen Read-Only, (E)dit anyway, (R)ecover, (Q)u[>4;2m[30;48H[0m[?9001l[30;1H
+Swap file "/etc/.services.swp" already exists!
+[O]pen Read-Only, (E)dit anyway, (R)ecover, (Q)
+[29;48Hu[30;1Hit, (A)bort:[30;1H[K[30;1H
+[?25l"/etc/services" [readonly] 361 lines, 12813 byt
+[29;48He[30;1Hs
+Press ENTER or type command to continue[?25h[27m[23m[29m[m[H[2J[?25l[1;1H[38;5;130m      1 [m# Network services, Internet style
+[38;5;130m      2 [m#
+[38;5;130m      3 [m# Updated from https://www.iana.org/assii[4;1Hgnments/service-names-port-numbers/service-namess[5;1H-port-numbers.xhtml .
+[38;5;130m      4 [m#
+[38;5;130m      5 [m# New ports will be added on request if  [8;1Hthey have been officially assigned
+[38;5;130m      6 [m# by IANA and used in the real-world or  [10;1Hare needed by a debian package.
+[38;5;130m      7 [m# If you need a huge list of used numberr[12;1Hs please install the nmap package.
+[38;5;130m      8 
+      9 [mtcpmux[10C1/tcp[18C  [15;1H [7C# TCP port service multiplexer
+[38;5;130m     10 [mecho[12C7/tcp
+[38;5;130m     11 [mecho[12C7/udp
+[38;5;130m     12 [mdiscard[9C9/tcp[11Csink null[19;1Hl
+[38;5;130m     13 [mdiscard[9C9/udp[11Csink null[21;1Hl
+[38;5;130m     14 [msystat[10C11/tcp[10Cusers
+[38;5;130m     15 [mdaytime[9C13/tcp
+[38;5;130m     16 [mdaytime[9C13/udp
+[38;5;130m     17 [mnetstat[9C15/tcp
+[38;5;130m     18 [mqotd[12C17/tcp[10Cquote
+[38;5;130m     19 [mchargen[9C19/tcp[10Cttytst ss[28;1Hource
+[38;5;130m     20 [mchargen[9C19/udp[10Cttytst s[29;1H[94m@                                               [1;9H[?25h[?25l[?25h[?25l[?25h[?4m[?25l[30;1H[m:set list[1;43H[94m$[2;10H$[5;22H$[6;10H$[8;35H$[10;32H$[12;35H$[13;9H$[m[14;15H[34m^I^I[m1/tcp[34m^I^I^I^I[m# TCP port servicc[15;1He multiplexer[94m$[m[15;15H[K[16;13H[34m^I^I[m7/tcp[94m$[m[16;25H[K[17;13H[34m^I^I[m7/udp[94m$[m[17;25H[K[18;16H[34m^I^I[m9/tcp[34m^I^I[msink null[94m$[m[18;41H[K[19;1H[38;5;130m     13 [mdiscard[34m^I^I[m9/udp[34m^I^I[msink null[94m$[m[20;7H[38;5;130m4[m[1Csystat[34m^I^I[m11/tcp[34m^I^I[musers[94m$[m[20;41H[K[21;1H[38;5;130m     15 [mdaytime[34m^I^I[m13/tcp[94m$[m[22;7H[38;5;130m6[m[1Cdaytime[34m^I^I[m13/udp[94m$[m[22;27H[K[23;7H[38;5;130m7[m[1Cnetstat[34m^I^I[m15/tcp[94m$[m[23;27H[K[24;7H[38;5;130m8[m[1Cqotd[34m^I^I[m17/tcp[34m^I^I[mquote[94m$[m[25;7H[38;5;130m9[m[1Cchargen[34m^I^I[m19/tcp[34m^I^I[mttytst source[94m$[m[26;6H[38;5;130m20[m[1Cchargen[34m^I^I[m19/udp[34m^I^I[mttytst source[94m$[m[26;44H[K[27;6H[38;5;130m21[m[1Cftp-data[34m^I[m20/tcp[94m$[m[27;26H[K[28;1H[38;5;130m     22 [mftp[34m^I^I[m21/tcp[94m$[m
+[38;5;130m     23 [mfsp[34m^I^I[m21/udp[34m^I^I[mfspd[94m$[m[29;31H[K[1;9H[?25h

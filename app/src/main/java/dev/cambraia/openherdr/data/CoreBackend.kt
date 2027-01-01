@@ -80,6 +80,8 @@ internal class CoreBackend(override val id: BackendId, val client: CoreClient, f
     override fun events(agents: Set<String>) = client.events()
     override suspend fun read(address: String, lines: Int) = client.read(address, lines)
     override suspend fun submit(address: String, text: String) = client.submit(address, text)
+    override val live get() = client.canAttach
+    override suspend fun attach(address: String, size: TerminalSize) = client.attach(address, size, history = 1_000)
     override suspend fun keys(address: String, keys: List<String>) = client.keys(address, keys)
     suspend fun closePlan(address: String) = affectedTerminals(address, client.list().objects("terminals"))
 
@@ -96,6 +98,11 @@ internal class CoreBackend(override val id: BackendId, val client: CoreClient, f
         if (turn == visibleTurn && t["status"] is JsonObject && (seen == null || turn > seen))
             client.label(address, "herdr.seen", turn.toString())
     }
+}
+
+private fun size(record: JsonObject): TerminalSize? {
+    fun cells(key: String) = (record[key] as? JsonPrimitive)?.content?.toIntOrNull()
+    return TerminalSize(cells("cols") ?: return null, cells("rows") ?: return null)
 }
 
 /** Machine-local desktop layout and the core's independent, authoritative live-terminal list. */
@@ -196,7 +203,7 @@ internal class CoreTopology {
             val status = status(address, word, turn, labels?.string("herdr.seen")?.toLongOrNull()?.takeIf { it >= 0 })
             val title = record.string("title")?.ifBlank { null }
             val pane = Pane(address, place.space, place.tab, app, status, place.title ?: record.displayName(), title,
-                record.string("cwd"), fg?.string("cwd"))
+                record.string("cwd"), fg?.string("cwd"), size = size(record))
             panes += pane
             if (app != null) {
                 agents += Agent(address, place.space, place.tab, address, status, app, name = pane.label,

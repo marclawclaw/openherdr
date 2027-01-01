@@ -522,10 +522,13 @@ def enter(text, replace):
     shell(select + "; ".join(parts))
 
 
-def type_text(text):
+def type_text(text, live=False):
     if not text.isascii() or not text.isprintable() or "%s" in text:
         raise Problem("Android's input command types printable ASCII only")
     enter(text, replace=False)
+    if live:
+        say(f"typed '{text}' into the terminal")
+        return
 
     def arrived(nodes):
         # A field with hidden text shows dots.
@@ -891,7 +894,8 @@ def parser():
         (["--partial"], {"action": "store_true", "help": "the label only has to contain the text"}))
     add("tap-at", lambda a: (touch(a.x, a.y, "Tap"), say(f"tapped {a.x},{a.y}")), "tap a point, for a control without a label",
         (["x"], {"type": int}), (["y"], {"type": int}))
-    add("type", lambda a: type_text(a.text), "type into the focused field", (["text"], {}))
+    add("type", lambda a: type_text(a.text, a.live), "type into the focused field", (["text"], {}),
+        (["--live"], {"action": "store_true", "help": "type straight into a desktop terminal, which has no field to check"}))
     add("fill", lambda a: fill([pair.split("=", 1) for pair in a.pairs]), "fill in text fields by their labels",
         (["pairs"], {"nargs": "+", "metavar": "LABEL=TEXT"}))
     add("key", lambda a: (mark(f"Press {a.name}"), shell(f"input keyevent {shlex.quote('KEYCODE_' + a.name.upper())}"), say(f"pressed {a.name}")),

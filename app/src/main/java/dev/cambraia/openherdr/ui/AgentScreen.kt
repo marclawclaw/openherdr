@@ -137,6 +137,7 @@ import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import dev.cambraia.openherdr.data.LiveTerminal
 import dev.cambraia.openherdr.data.PaneNode
 import dev.cambraia.openherdr.data.Shortcut
 import dev.cambraia.openherdr.data.Topology
@@ -157,7 +158,9 @@ import dev.cambraia.openherdr.voice.ModelSetup
 import dev.cambraia.openherdr.voice.ModelState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -217,6 +220,7 @@ fun AgentScreen(
     draftKey: String,
     shortcuts: List<Shortcut>,
     online: Boolean,
+    live: LiveTerminal?,
     read: suspend (String) -> PaneRead,
     submit: suspend (String, String) -> Unit,
     sendKeys: suspend (String, List<String>) -> Unit,
@@ -231,6 +235,11 @@ fun AgentScreen(
     // Keyed on chatCapable too: a shell that becomes an agent opens on its chat.
     var mode by rememberSaveable(paneId, chatCapable) { mutableIntStateOf(if (chatCapable) 0 else 1) }
     val showChat = mode == 0 && chatCapable
+    val showLive = live != null && !showChat
+    // A terminal without a chat is used through its own screen: nothing of the app answers for its program.
+    val direct = showLive && !chatCapable
+    val keyboard = remember(live) { live?.let(::TerminalKeyboard) }
+    var selecting by remember(paneId, showChat) { mutableStateOf<String?>(null) }
     val blocked = agent?.status == AgentStatus.Blocked
 
     var output by remember { mutableStateOf("") }
@@ -239,6 +248,7 @@ fun AgentScreen(
     var chat by remember(paneId, agent?.session) { mutableStateOf<ChatState>(ChatState.Loading) }
     // The draft lives outside the screen: it outlasts navigation, a lost link and the process.
     val draft = drafts[draftKey]
+    var messageOpen by rememberSaveable(paneId) { mutableStateOf(draft.isNotBlank()) }
     // Hidden text for a password: null when off. Only ever in memory, so unlike a draft it is never written to disk.
     var secret by remember(paneId) { mutableStateOf<String?>(null) }
     var expanded by rememberSaveable(paneId) { mutableStateOf(false) }
@@ -259,7 +269,7 @@ fun AgentScreen(
     val model by modelSetup.state.collectAsStateWithLifecycle()
 
     suspend fun reload(presentationRead: Boolean = false) {
-        if (!online || backend == BackendKind.Core && !presentationRead) return
+        if (!online || showLive || backend == BackendKind.Core && !presentationRead) return
         val requestedTurn = latestTurn
         runCatching { read(paneId) }
             .onSuccess {
@@ -306,7 +316,12 @@ fun AgentScreen(
         }
     }
 
-    fun asksPassword() = agent == null && asksForPassword(if (backend.ansi) Ansi.parse(output).text else output)
+    fun press(key: String) {
+        if (showLive && keyboard?.press(key) == true) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        else act { sendKeys(paneId, listOf(key)) }
+    }
+
+    fun asksPassword() = agent == null && asksForPassword(live?.screen?.value?.text ?: if (backend.ansi) Ansi.parse(output).text else output)
 
     // The draft is cleared only once the server took it, so a dead link never eats a prompt.
     fun send() {
@@ -317,7 +332,11 @@ fun AgentScreen(
         sending = true
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         scope.launch {
-            val result = runCatching { submit(paneId, text) }
+            val result = runCatching {
+                // herdr-core holds back a message for a blocked agent. Here the user sees what it answers.
+                if (direct) check((if (hidden != null) live.type(text) else live.paste(text)) && live.press("enter")) { "The terminal is not connected." }
+                else submit(paneId, text)
+            }
             sending = false
             result.onSuccess {
                 // Still hidden while the prompt shows, as it may ask again.
@@ -420,8 +439,8 @@ fun AgentScreen(
     }
 
     // Terminal output: polled while the terminal is shown, or while a prompt waits for an answer.
-    LaunchedEffect(paneId, showChat, blocked, online, turn) {
-        if (!online || showChat && !blocked) return@LaunchedEffect
+    LaunchedEffect(paneId, showChat, blocked, online, turn, showLive) {
+        if (!online || showLive || showChat && !blocked) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
                 while (true) {
@@ -436,7 +455,8 @@ fun AgentScreen(
     LaunchedEffect(revision) { if (!showChat || blocked) reload() }
 
     // A password prompt turns hidden text on, and its end turns it off unless something is typed.
-    val asked = remember(output, agent == null) { asksPassword() }
+    val asked = if (live == null) remember(output, agent == null) { asksPassword() }
+        else remember(live, agent == null) { live.screen.map { asksPassword() }.distinctUntilChanged() }.collectAsStateWithLifecycle(false).value
     LaunchedEffect(asked) { if (asked) secret = secret ?: "" else if (secret?.isEmpty() == true) secret = null }
     // A password is never left in the box for an agent.
     LaunchedEffect(agent == null) { if (agent != null) secret = null }
@@ -484,6 +504,7 @@ fun AgentScreen(
             PaneHeader(
                 node, paneId, home, chatCapable, mode, onMode = { mode = it }, onBack = onBack,
                 actions = if (!online) emptyList() else listOfNotNull(
+                    MenuAction("Select text") { selecting = live?.screen?.value?.text }.takeIf { showLive },
                     MenuAction("Rename pane") { renaming = true }.takeIf { backend.managesLayout },
                     MenuAction("Close pane…", danger = true) {
                         if (backend == BackendKind.Core) scope.launch {
@@ -503,6 +524,12 @@ fun AgentScreen(
                 ) { chatMode ->
                     if (chatMode) {
                         ChatView(chat, answered, online, onAnswer = ::answer, onOpenTerminal = { mode = 1 }, sent = sent, working = agent?.status == AgentStatus.Working)
+                    } else if (live != null && keyboard != null) {
+                        val text = selecting
+                        if (text != null) TerminalSelection(text) { selecting = null }
+                        else LiveTerminalView(live, keyboard, node?.pane?.size, onSelect = { selecting = it }) {
+                            if (!showChat && turn != null) Acknowledge(LoadedTurn(paneId, turn))
+                        }
                     } else {
                         TerminalView(output, backend.ansi, claude = agent?.let(TranscriptLocator::format) == TranscriptFormat.Claude, sent = sent) { if (!showChat) Acknowledge(outputTurn) }
                     }
@@ -510,7 +537,7 @@ fun AgentScreen(
             }
 
             AnimatedVisibility(
-                visible = blocked,
+                visible = blocked && !direct,
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
@@ -519,11 +546,18 @@ fun AgentScreen(
                     online = online,
                     answers = answers,
                     excerpt = if (answers.isEmpty()) agent?.waitingFor else if (showChat) output.lines().filter { it.isNotBlank() }.takeLast(10).joinToString("\n") else null,
-                    onKeys = { keys -> act { sendKeys(paneId, keys) } },
+                    onKeys = { keys -> keys.forEach(::press) },
                 )
             }
 
-            Composer(
+            if (showLive && keyboard != null) TerminalKeys(
+                keyboard, shortcuts, online,
+                onShortcut = { if (it.interrupts) confirmInterrupt = true else press(it.key) },
+                messageOpen = messageOpen,
+                onMessage = { messageOpen = !messageOpen }.takeIf { direct },
+                modifier = if (direct && !messageOpen) Modifier.navigationBarsPadding().padding(bottom = 8.dp) else Modifier,
+            )
+            if (!direct || messageOpen) Composer(
                 draft = secret ?: draft,
                 onDraft = { if (secret != null) secret = it else drafts[draftKey] = it },
                 hidden = secret != null,
@@ -537,7 +571,7 @@ fun AgentScreen(
                 sending = sending,
                 attaching = attaching,
                 shortcuts = shortcuts,
-                keysOpen = shortcuts.isNotEmpty() && (keysOpen || !showChat),
+                keysOpen = shortcuts.isNotEmpty() && !showLive && (keysOpen || !showChat),
                 canToggleKeys = shortcuts.isNotEmpty() && showChat,
                 onToggleKeys = { keysOpen = !keysOpen },
                 onShortcut = { if (it.interrupts) confirmInterrupt = true else act { sendKeys(paneId, listOf(it.key)) } },
@@ -573,7 +607,7 @@ fun AgentScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmInterrupt = false
-                    act { sendKeys(paneId, listOf("ctrl+c")) }
+                    press("ctrl+c")
                 }) { Text("Interrupt") }
             },
             dismissButton = { TextButton(onClick = { confirmInterrupt = false }) { Text("Cancel") } },

@@ -62,7 +62,7 @@ internal fun terminalPage(source: AnnotatedString, claude: Boolean): TerminalPag
 }
 
 /** Claude's mode line: Android has no glyph for ⏵ and draws ⏸ as an orange emoji. Geist Mono has ▶ and ║. */
-private fun String.drawable() = replace('⏵', '▶').replace('⏸', '║')
+internal fun String.drawable() = replace('⏵', '▶').replace('⏸', '║')
 
 /** Terminal output with its ANSI colors, on a fixed dark terminal background. */
 @Composable
