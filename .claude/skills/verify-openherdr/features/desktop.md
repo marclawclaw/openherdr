@@ -34,6 +34,8 @@ Preconditions:
 - **Tap.** `drive core run --bg --no-parent --name htop htop`, open `htop` from the board and `drive tap-at` a row: htop
   selects it. A drag scrolls its list. Buttons that a program draws with a background have a label: `drive tap "q Quit"`.
 - **Select.** Hold a finger on the text, or `drive tap "Pane actions"` and `drive tap "Select text"`. Then **Copy all**, **Done**.
+- **Copy.** `drive type --live "printf '\033]52;c;aGVsbG8=\007'"` and Enter put "hello" on the phone's clipboard. Paste it
+  in the text field: `drive tap "Show text field"`, `drive tap "Run a command"`, `adb shell input keyevent 279`.
 - **Size.** `stty size` typed on the phone prints the phone's size. After the phone leaves the terminal, or while the computer
   types in it, it prints the computer's, and the phone offers **Use it here**.
 - **Run.** `drive tap desk-shell`, `drive tap "Show text field"`, `drive tap "Run a command"`, `drive type "echo hi > desk.txt; cat desk.txt"`, `drive tap Send`.

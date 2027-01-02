@@ -18,9 +18,9 @@ class TerminalLink private constructor(
 ) : AutoCloseable {
     @Volatile private var closed = false
 
-    /** Shows each new state of the screen until the terminal or the connection ends. */
-    fun follow(show: (TerminalScreen) -> Unit) {
-        val emulator = TerminalEmulator(size)
+    /** Shows each new state of the screen until the terminal or the connection ends. [copied]: as [TerminalEmulator]'s. */
+    fun follow(copied: (String) -> Unit = {}, show: (TerminalScreen) -> Unit) {
+        val emulator = TerminalEmulator(size, copied = copied)
         var drawn = System.nanoTime()
         while (!closed) {
             val frame = try { readFrame(input) } catch (e: IOException) { if (closed) return else throw e }

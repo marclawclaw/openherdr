@@ -68,6 +68,16 @@ class TerminalEmulatorTest {
         assertNull(screen("\u001b[?25l").cursor)
     }
 
+    @Test fun aProgramCanCopyButNeverReadsTheClipboard() {
+        fun copied(output: String) = buildList { TerminalEmulator(phone, copied = ::add).feed(output.toByteArray()) }
+        // "gh pr merge ✓", ended both ways that programs end it.
+        assertEquals(listOf("gh pr merge ✓", "gh pr merge ✓"), copied("\u001b]52;c;Z2ggcHIgbWVyZ2Ug4pyT\u0007on\u001b]52;;Z2ggcHIgbWVyZ2Ug4pyT\u001b\\"))
+        for (other in listOf("52;c;?", "52;c;", "52;c", "52;c;%%%", "0;52;c;aGk=", "8;;aGk=", "52;c;" + "aGk=".repeat(100_000)))
+            assertEquals(other.take(20), emptyList<String>(), copied("\u001b]$other\u0007"))
+        assertEquals("another kind of text", emptyList<String>(), copied("\u001bP52;c;aGk=\u001b\\"))
+        assertEquals("cut off", emptyList<String>(), copied("\u001b]52;c;aGk=\u0018\u0007"))
+    }
+
     @Test fun whatAProgramLeavesBehindDoesNotReachTheShell() {
         assertEquals(listOf("$ x", "", ""), rows("$ \u001b[?1049h\u001b[3;5H\u001b7\u001b[?1049lx"))
         val emulator = TerminalEmulator(TerminalSize(10, 3))

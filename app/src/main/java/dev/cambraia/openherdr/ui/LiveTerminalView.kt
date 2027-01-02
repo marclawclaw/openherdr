@@ -1,5 +1,6 @@
 package dev.cambraia.openherdr.ui
 
+import android.content.ClipData
 import android.content.Context
 import android.text.InputType
 import android.view.KeyEvent
@@ -63,6 +64,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
@@ -254,6 +257,8 @@ internal fun LiveTerminalView(
     val size = remember(live) { MutableStateFlow<TerminalSize?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(live) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { live.run(size.filterNotNull()) } }
+    val clipboard = LocalClipboard.current
+    LaunchedEffect(live) { live.copied.collect { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Terminal", it))) } }
 
     // A hardware keyboard types here at once, and not into the button that had the focus.
     LaunchedEffect(keyboard) { keyboard.view?.requestFocus() }

@@ -94,6 +94,7 @@ A change to a screen's labels or steps also changes its recipe in `features/` th
   asked for the mouse. Nothing here knows which program runs: what a program needs, it asks for with terminal modes, and
   a fix that only helps one program belongs in that program. The program takes the size of the viewer that was used last.
   A new size attaches again and then closes the old link; the CLOSE frame gives the computer its size back at once.
+  A program can put text on the phone's clipboard (OSC 52) while its terminal is on screen, and never read it.
   Typing for a link that is gone is dropped, not sent to the next one. TUI panes and older cores keep the polled text.
 - `transcript/` — chat view of agent sessions. herdr integrations report `agent_session` (Claude Code and Codex: an
   id; Pi: a path). `TranscriptLocator` finds the JSONL over SFTP (Claude: `~/.claude/projects/<cwd with

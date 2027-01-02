@@ -127,7 +127,7 @@ over one SSH connection, and each reconnects on its own.
   folder and adopts the terminal while its window is open. Until then the terminal is listed under
   **Unplaced terminals**. A create whose reply was lost is checked by request ID before you can retry it.
 - **Live terminals.** A desktop terminal opens in colour at the phone's size. Typing goes straight to the program,
-  also while it waits for an answer, and a tap is a mouse click in programs that take the mouse. The computer gets
+  also while it waits for an answer, and a tap is a mouse click in programs that take the mouse. What a program copies is on the phone's clipboard. The computer gets
   its size back when you leave. A text field is there for whole lines, dictation and attachments.
 
 **Current limits**

@@ -81,8 +81,13 @@ data class TerminalSize(val columns: Int, val rows: Int)
  * The screen that a program's output makes: the part of xterm that programs use, with SGR styles from [Ansi].
  * It never answers queries, because herdr-core does, and has no resize: a viewer attaches again at the new size and
  * herdr-core paints the whole screen.
+ * [copied] gets the text that a program puts on the clipboard (OSC 52). One that asks what is there gets no answer.
  */
-class TerminalEmulator(private val size: TerminalSize, private val keepHistory: Int = 1_000) {
+class TerminalEmulator(
+    private val size: TerminalSize,
+    private val keepHistory: Int = 1_000,
+    private val copied: (String) -> Unit = {},
+) {
     private val columns = size.columns
     private val lines = size.rows
 
@@ -137,6 +142,8 @@ class TerminalEmulator(private val size: TerminalSize, private val keepHistory: 
     private enum class State { Ground, Escape, Charset, Skip, Control, Text, TextEscape }
     private var state = State.Ground
     private val params = StringBuilder()
+    /** An operating system command (OSC) so far, or null in another text, or one too long to be of use. */
+    private var system: StringBuilder? = null
     private var pending = 0
     private var codepoint = 0
 
@@ -153,8 +160,10 @@ class TerminalEmulator(private val size: TerminalSize, private val keepHistory: 
         when {
             b == 0x18 || b == 0x1a -> { state = State.Ground; pending = 0 }
             b == 0x1b -> { pending = 0; state = if (state == State.Text) State.TextEscape else State.Escape }
-            state == State.Text -> if (b == 0x07) state = State.Ground
-            state == State.TextEscape -> if (b == '\\'.code) state = State.Ground else { state = State.Escape; escape(b) }
+            state == State.Text -> if (b == 0x07) { state = State.Ground; systemCommand() } else system?.let {
+                if (it.length < LONGEST_COMMAND) it.append(b.toChar()) else system = null
+            }
+            state == State.TextEscape -> if (b == '\\'.code) { state = State.Ground; systemCommand() } else { state = State.Escape; escape(b) }
             b < 0x20 -> { pending = 0; control(b) }
             state == State.Ground -> text(b)
             state == State.Escape -> escape(b)
@@ -191,7 +200,7 @@ class TerminalEmulator(private val size: TerminalSize, private val keepHistory: 
         state = State.Ground
         when (b.toChar()) {
             '[' -> { params.clear(); state = State.Control }
-            ']', 'P', '_', '^', 'X' -> state = State.Text
+            ']', 'P', '_', '^', 'X' -> { state = State.Text; system = if (b == ']'.code) StringBuilder() else null }
             '(' -> state = State.Charset
             ')', '*', '+', '-', '.', '/', '#', '%', ' ' -> state = State.Skip
             '7' -> save()
@@ -202,6 +211,15 @@ class TerminalEmulator(private val size: TerminalSize, private val keepHistory: 
             'H' -> tabs.add(column)
             'c' -> reset()
         }
+    }
+
+    /** Of these only a copy matters here: herdr-core reads the titles and the status. */
+    private fun systemCommand() {
+        val (number, _, encoded) = system?.split(';', limit = 3)?.takeIf { it.size == 3 } ?: return
+        system = null
+        if (number != "52") return
+        val text = try { java.util.Base64.getDecoder().decode(encoded).decodeToString() } catch (_: IllegalArgumentException) { return }
+        if (text.isNotEmpty()) copied(text)
     }
 
     private fun put(code: Int) {
@@ -440,6 +458,8 @@ class TerminalEmulator(private val size: TerminalSize, private val keepHistory: 
     }
 
     private companion object {
+        /** About 150 KB copied. Android refuses a clipboard that is much larger. */
+        const val LONGEST_COMMAND = 200_000
         /** DEC line drawing, from `_` to `~`. */
         const val GRAPHICS = " ◆▒␉␌␍␊°±␤␋┘┐┌└┼⎺⎻─⎼⎽├┤┴┬│≤≥π≠£·"
     }
