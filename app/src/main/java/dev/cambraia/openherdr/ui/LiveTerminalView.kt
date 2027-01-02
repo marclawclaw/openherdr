@@ -314,8 +314,14 @@ internal fun LiveTerminalView(
                                 onLongPress = { onSelect(shown.text) },
                                 onTap = { offset ->
                                     val (column, row) = at(offset)
-                                    // Scrolled up, the program draws something else than what is under the finger.
-                                    if (held != null || !live.mouse(Mouse.Click, column, row)) keyboard.show()
+                                    when {
+                                        shown.modes.mouse == 0 -> keyboard.show()
+                                        // Scrolled up, the program draws something else than what is under the finger.
+                                        held != null -> scope.launch { list.scrollToItem(0) }
+                                        // Without a link, as just after coming back to the app, nothing happens: a
+                                        // keyboard instead of the click would move the buttons from under the finger.
+                                        else -> live.mouse(Mouse.Click, column, row)
+                                    }
                                 },
                             )
                         }
