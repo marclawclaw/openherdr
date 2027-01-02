@@ -33,6 +33,9 @@ Preconditions:
   The colours show. The emulator image has no keyboard to show, so its keys arrive as those of a hardware keyboard.
 - **Tap.** `drive core run --bg --no-parent --name htop htop`, open `htop` from the board and `drive tap-at` a row: htop
   selects it. A drag scrolls its list. Buttons that a program draws with a background have a label: `drive tap "q Quit"`.
+- **Keyboard.** It opens only from **Show keyboard**, or a tap in a program that does not take the mouse. Open `htop`, press
+  home, and open the app again from its icon: the keyboard stays closed, also after a tap at once. To see this the emulator
+  needs a keyboard app, and `adb shell settings put secure show_ime_with_hard_keyboard 1`.
 - **Select.** Hold a finger on the text, or `drive tap "Pane actions"` and `drive tap "Select text"`. Then **Copy all**, **Done**.
 - **Copy.** `drive type --live "printf '\033]52;c;aGVsbG8=\007'"` and Enter put "hello" on the phone's clipboard. Paste it
   in the text field: `drive tap "Show text field"`, `drive tap "Run a command"`, `adb shell input keyevent 279`.
