@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -46,6 +47,9 @@ class LiveTerminal(
     private val trouble = MutableStateFlow<String?>(null)
     /** Why there is no link, while it keeps trying. */
     val problem: StateFlow<String?> = trouble
+    private val copies = Channel<String>(Channel.CONFLATED)
+    /** What the program puts on the clipboard, which is the phone's while it is shown there. */
+    val copied: Flow<String> = copies.receiveAsFlow()
     private val attempts = MutableStateFlow(0)
     private val input = Channel<Input>(Channel.UNLIMITED)
 
@@ -86,7 +90,7 @@ class LiveTerminal(
                 launch {
                     val end = try {
                         runInterruptible(io) {
-                            next.follow { screen ->
+                            next.follow({ copies.trySend(it) }) { screen ->
                                 if (current.value !== next) current.getAndUpdate { next }?.close()
                                 shown.value = screen
                                 trouble.value = null

@@ -81,6 +81,12 @@ class LiveTerminalTest {
     private suspend fun shows(text: String) { live.screen.first { it?.text == text } }
     private suspend fun logged(line: String) { while (line !in log) delay(5) }
 
+    @Test fun whatTheProgramCopiesIsPassedOn() = attached {
+        shows("link1")
+        cores[0].send(1, 0, "\u001b]52;c;aGVsbG8=\u0007".toByteArray())
+        assertEquals("hello", live.copied.first())
+    }
+
     @Test fun whatIsTypedReachesTheProgramAndLeavingGivesTheSizeBack() {
         attached {
             shows("link1")
